@@ -230,6 +230,8 @@ def _int8_tile(m: int, n: int, group_size: int, device: torch.device) -> tuple[i
     products. Neither changes the per-group INT32 dots or the order of the FP32
     accumulation, so the output does not depend on the choice.
     """
+    if device.type == "npu":
+        return 64, 64, group_size, 4, 1
     if device.type == "musa":
         if m >= 512 and n >= 256 and group_size % 32 == 0:
             return (128, 256, 32, 16, 1) if m >= 4096 else (64, 256, 32, 8, 1)
@@ -301,7 +303,7 @@ def _int8_matmul(quantized, scales, weight, weight_scale, output):
         block_m,
         block_n,
         block_k,
-        8,
+        4 if quantized.device.type == "npu" else 8,
         is_musa,
         num_warps=warps,
         num_stages=stages,
@@ -343,12 +345,14 @@ def int8_linear(x: Tensor, weight: Tensor, weight_scale: Tensor, *, use_sm90: bo
     if x.device.type == "npu" and m:
         from vllm_omni.platforms.npu.models import vidu_s3
 
-        grouped_weights = weight.view(n, groups, k // groups)
-        output = vidu_s3.groupwise_int8_linear(flat, grouped_weights, weight_scale, min_amax=1.0e-6)
-        return output.reshape(*x.shape[:-1], n)
+        if not vidu_s3.supports_triton_int8(x.device, k // groups):
+            grouped_weights = weight.view(n, groups, k // groups)
+            output = vidu_s3.groupwise_int8_linear(flat, grouped_weights, weight_scale, min_amax=1.0e-6)
+            return output.reshape(*x.shape[:-1], n)
     output = torch.empty((m, n), device=x.device, dtype=x.dtype)
     if m:
-        with current_omni_platform.device(x.device):
+        device_context = torch.npu.device if x.device.type == "npu" else current_omni_platform.device
+        with device_context(x.device):
             if not (use_sm90 and _int8_linear_sm90(flat, weight, weight_scale, output)):
                 quantized, scales = _quantize_rows(flat, k // groups)
                 _int8_matmul(quantized, scales, weight, weight_scale, output)
@@ -372,17 +376,21 @@ def swiglu_int8_linear(
     n, groups = _validate_int8_linear_inputs(gate_up, k, weight, weight_scale)
     out_dtype = output_dtype or gate_up.dtype
     if gate_up.device.type == "npu":
-        gate, up = gate_up.chunk(2, dim=-1)
-        hidden = torch.nn.functional.silu(gate.float()) * up.float()
-        if cast_intermediate and gate_up.dtype != torch.float32:
-            hidden = hidden.to(gate_up.dtype)
-        return int8_linear(hidden.to(out_dtype), weight, weight_scale, use_sm90=use_sm90)
+        from vllm_omni.platforms.npu.models import vidu_s3
+
+        if not vidu_s3.supports_triton_int8(gate_up.device, k // groups) or out_dtype != gate_up.dtype:
+            gate, up = gate_up.chunk(2, dim=-1)
+            hidden = torch.nn.functional.silu(gate.float()) * up.float()
+            if cast_intermediate and gate_up.dtype != torch.float32:
+                hidden = hidden.to(gate_up.dtype)
+            return int8_linear(hidden.to(out_dtype), weight, weight_scale, use_sm90=use_sm90)
     flat = gate_up.reshape(-1, two_k).contiguous()
     m = flat.shape[0]
     output = torch.empty((m, n), device=gate_up.device, dtype=out_dtype)
     if m:
         do_cast = cast_intermediate and gate_up.dtype != torch.float32
-        with current_omni_platform.device(gate_up.device):
+        device_context = torch.npu.device if gate_up.device.type == "npu" else current_omni_platform.device
+        with device_context(gate_up.device):
             if not (
                 use_sm90 and _swiglu_int8_linear_sm90(flat, weight, weight_scale, output, cast_intermediate=do_cast)
             ):

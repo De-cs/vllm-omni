@@ -152,7 +152,7 @@ class GatedMLP(nn.Module):
             and self.linear_fc2.bias is None
             and self.linear_fc2._native_weight_scale is None
             and self.linear_fc2._fp8_weight_t is None
-            and is_gpu_tensor(projected)
+            and (is_gpu_tensor(projected) or projected.device.type == "npu")
         ):
             from .kernels.gemm import swiglu_int8_linear
 

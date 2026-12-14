@@ -16,6 +16,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 from vllm.logger import init_logger
+from vllm.triton_utils import HAS_TRITON, triton
 
 if TYPE_CHECKING:
     from vllm_omni.diffusion.models.vidu_s3.kernels.moe_gemm import ExpertRouting
@@ -68,6 +69,17 @@ def _quantize_int8(values: Tensor, scales: Tensor) -> Tensor:
     return midpoint.add_(residual).round_().clamp_(-127, 127).to(torch.int8)
 
 
+def supports_triton_int8(device: torch.device, group_size: int) -> bool:
+    import torch_npu
+
+    return (
+        HAS_TRITON
+        and "ascend" in triton.backends.backends
+        and group_size in (64, 128)
+        and torch_npu.npu.get_device_name(device).startswith(("Ascend910B", "Ascend950"))
+    )
+
+
 def groupwise_int8_linear(
     flat: Tensor,
     grouped_weights: Tensor,
@@ -75,7 +87,7 @@ def groupwise_int8_linear(
     *,
     min_amax: float,
 ) -> Tensor:
-    """Accumulate INT8 dot products with FP32 scales in bounded group and row tiles.
+    """Accumulate independently scaled INT8 groups in FP32.
 
     Splitting the scale preserves the residual near an INT8 rounding boundary.
     Limiting the midpoint to the last boundary keeps the residual products finite.

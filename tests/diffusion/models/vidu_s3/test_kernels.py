@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM-Omni project
 
 from itertools import accumulate
+from unittest.mock import patch
 
 import pytest
 import torch
@@ -46,6 +47,45 @@ def test_vidu_int8_group_scales(device: torch.device, rows: int, groups: int, gr
 
     actual = int8_linear(x.to(device), weights.to(device), scales.to(device)).cpu()
     torch.testing.assert_close(actual, expected, atol=0.02, rtol=0.008)
+
+
+@pytest.mark.parametrize(
+    "device",
+    [_ASCEND, pytest.param("npu", marks=hardware_marks(res={"npu": "A5"}, num_cards=1))],
+    indirect=True,
+)
+@pytest.mark.parametrize("group_size", [64, 128])
+def test_vidu_npu_triton_int8_matches_tiled(device: torch.device, group_size: int) -> None:
+    import torch_npu
+
+    from vllm_omni.diffusion.models.vidu_s3.kernels import gemm
+    from vllm_omni.diffusion.models.vidu_s3.layers import Int8Linear
+    from vllm_omni.platforms.npu.models import vidu_s3
+
+    if not vidu_s3.supports_triton_int8(device, group_size):
+        pytest.skip("Requires Triton on Ascend")
+    generator = torch.Generator().manual_seed(42)
+    k = 3 * group_size
+    layer = Int8Linear(k, 80, group_size=group_size)
+    layer.weight.random_(-127, 128, generator=generator)
+    layer.weight_scale.uniform_(0.001, 0.02, generator=generator)
+    layer.to(device)
+    x = torch.randn(1, 17, k, dtype=torch.bfloat16, generator=generator).to(device)
+    gate_up = torch.randn(1, 17, 2 * k, dtype=torch.bfloat16, generator=generator).to(device)
+    with patch.object(vidu_s3, "HAS_TRITON", False):
+        expected = layer(x)
+        expected_sw = gemm.swiglu_int8_linear(gate_up, layer.weight, layer.weight_scale)
+    with patch.object(torch_npu, "npu_quant_matmul", side_effect=AssertionError("unexpected tiled fallback")):
+        with (
+            patch.object(gemm, "_quantize_rows", wraps=gemm._quantize_rows) as quantize,
+            patch.object(gemm, "_swiglu_quantize_rows", wraps=gemm._swiglu_quantize_rows) as swiglu,
+        ):
+            actual = layer(x)
+            actual_sw = gemm.swiglu_int8_linear(gate_up, layer.weight, layer.weight_scale)
+            quantize.assert_called_once()
+            swiglu.assert_called_once()
+    torch.testing.assert_close(actual, expected, atol=0.02, rtol=0.008)
+    torch.testing.assert_close(actual_sw, expected_sw, atol=0.02, rtol=0.008)
 
 
 @_shared_devices
