@@ -178,7 +178,7 @@ class GatedMLP(nn.Module):
             hidden = (F.silu(gate.float()) * up.float()).to(x.dtype)
         if self.tp_group is None:
             return self.linear_fc2(hidden)
-        if isinstance(self.linear_fc2, Int8Linear) and self.linear_fc2.npu_w8a8_backend is None:
+        if isinstance(self.linear_fc2, Int8Linear):
             hidden = hidden.float()
         import torch.distributed as dist
 
@@ -237,83 +237,10 @@ class Int8Linear(nn.Module):
         )
         self.bias = nn.Parameter(torch.empty(out_features, dtype=dtype)) if bias else None
         self.group_size = group_size
-        self.npu_w8a8_backend: str | None = None
         self.register_buffer("_native_weight_scale", None, persistent=False)
         self.register_buffer("_fp8_weight_t", None, persistent=False)
         self.register_buffer("_fp8_weight_scale_t", None, persistent=False)
-        self.register_buffer("_mxfp8_weight", None, persistent=False)
-        self.register_buffer("_mxfp8_weight_scale", None, persistent=False)
         self._use_sm90_int8 = False
-
-    def prepare_mxfp8(self, device: torch.device) -> None:
-        """One-way destructive conversion from loaded INT8 weights to NPU MXFP8 buffers.
-
-        Subsequent device moves (e.g. CPU offload) should use ``.to(device)``.
-        """
-        device = torch.device(device)
-        if self.npu_w8a8_backend == "mxfp8":
-            if self._mxfp8_weight is None or self._mxfp8_weight_scale is None:
-                raise RuntimeError("Int8Linear is in an inconsistent MXFP8 state")
-            if self._mxfp8_weight.dtype != torch.float8_e4m3fn:
-                raise RuntimeError(f"Expected float8_e4m3fn packed weight, got {self._mxfp8_weight.dtype}")
-            if self._mxfp8_weight.device != device or self._mxfp8_weight_scale.device != device:
-                self._mxfp8_weight = self._mxfp8_weight.to(device=device)
-                self._mxfp8_weight_scale = self._mxfp8_weight_scale.to(device=device)
-            if self.bias is not None and self.bias.device != device:
-                self.bias = nn.Parameter(self.bias.data.to(device=device), requires_grad=self.bias.requires_grad)
-            return
-        if self.weight is None or self.weight_scale is None:
-            raise RuntimeError("Int8Linear cannot prepare MXFP8 without loaded INT8 weights")
-        if self.weight.is_meta or self.weight_scale.is_meta:
-            raise RuntimeError("Int8Linear cannot prepare MXFP8 from meta tensors")
-        from vllm_omni.platforms.npu.models.vidu_s3 import prepare_mxfp8_weight
-
-        w_mx, w_mx_scale = prepare_mxfp8_weight(self.weight, self.weight_scale, self.group_size, device)
-        self._mxfp8_weight = w_mx
-        self._mxfp8_weight_scale = w_mx_scale
-        self.weight = None
-        self.weight_scale = None
-        self._native_weight_scale = None
-        if self.bias is not None and self.bias.device != device:
-            self.bias = nn.Parameter(self.bias.data.to(device=device), requires_grad=self.bias.requires_grad)
-        self.npu_w8a8_backend = "mxfp8"
-
-    def _apply(self, fn, recurse: bool = True):
-        # Preserve packed FP8/E8M0 dtypes when callers invoke .to(dtype=...) while
-        # still allowing device migration such as CPU offload (.to("cpu") / .to("npu:0")).
-        if self.npu_w8a8_backend != "mxfp8":
-            return super()._apply(fn, recurse=recurse)
-        w_mx, s_mx = self._mxfp8_weight, self._mxfp8_weight_scale
-        self._mxfp8_weight = None
-        self._mxfp8_weight_scale = None
-        try:
-            super()._apply(fn, recurse=recurse)
-            if w_mx is not None:
-                probe = fn(torch.empty(0, dtype=torch.bfloat16, device=w_mx.device))
-                if probe.device != w_mx.device:
-                    w_mx = w_mx.to(device=probe.device)
-            if s_mx is not None:
-                probe = fn(torch.empty(0, dtype=torch.bfloat16, device=s_mx.device))
-                if probe.device != s_mx.device:
-                    s_mx = s_mx.to(device=probe.device)
-        finally:
-            self._mxfp8_weight = w_mx
-            self._mxfp8_weight_scale = s_mx
-        return self
-
-    def _save_to_state_dict(self, destination, prefix, keep_vars):
-        if self.npu_w8a8_backend == "mxfp8":
-            raise RuntimeError("Cannot serialize Int8Linear after one-way MXFP8 packing")
-        super()._save_to_state_dict(destination, prefix, keep_vars)
-
-    def _load_from_state_dict(
-        self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
-    ):
-        if self.npu_w8a8_backend == "mxfp8":
-            raise RuntimeError("Cannot load state_dict into Int8Linear after one-way MXFP8 packing")
-        super()._load_from_state_dict(
-            state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
-        )
 
     def enable_sm90_int8(self) -> None:
         """Enable the preloaded SM90 TMA+WGMMA INT8 GEMM path for this layer."""
@@ -338,15 +265,6 @@ class Int8Linear(nn.Module):
         self._use_sm90_int8 = False
 
     def forward(self, x: Tensor, *, swiglu: bool = False) -> Tensor:
-        if self.npu_w8a8_backend == "mxfp8":
-            if swiglu:
-                raise ValueError("swiglu=True on Int8Linear is not supported with npu_w8a8_backend='mxfp8'")
-            if self._mxfp8_weight is None or self._mxfp8_weight_scale is None:
-                raise RuntimeError("Int8Linear MXFP8 weights are not prepared")
-            from vllm_omni.platforms.npu.models.vidu_s3 import mxfp8_linear
-
-            out = mxfp8_linear(x, self._mxfp8_weight, self._mxfp8_weight_scale)
-            return out if self.bias is None else out + self.bias
         if self._fp8_weight_t is not None:
             from .kernels.gemm import fp8_linear
 

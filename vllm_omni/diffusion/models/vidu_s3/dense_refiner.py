@@ -110,7 +110,6 @@ class ViduS3DenseRefiner(nn.Module):
 
             validate_npu_w8a8_backend(npu_w8a8_backend, self.device)
         self.task, self.gemm_backend, self.dtype = task, gemm_backend, torch.bfloat16
-        self.npu_w8a8_backend = npu_w8a8_backend
         self.cp_group = cp_group
 
         if path is None:
@@ -165,10 +164,13 @@ class ViduS3DenseRefiner(nn.Module):
             self.final_layer = FinalLayer(hidden, channels)
             self.upscaler = LatentUpscaler(channels, config["upscaler_channels"], config["upscaler_blocks"]).float()
         load_weights(self, self.path)
-        if self.npu_w8a8_backend == "mxfp8":
-            for module in self.modules():
-                if isinstance(module, Int8Linear):
-                    module.prepare_mxfp8(self.device)
+        if npu_w8a8_backend == "mxfp8":
+            from vllm_omni.platforms.npu.models.vidu_s3 import MXFP8Linear
+
+            # Repack one projection at a time before moving the full model to HBM.
+            for name, layer in self.named_modules():
+                if isinstance(layer, Int8Linear):
+                    self.set_submodule(name, MXFP8Linear(layer, self.device))
         precompute_device = self.device if ascend_fast_mode(self.device) else torch.device("cpu")
         if precompute_device.type == "npu":
             move_adaln_to_device(self.device, self.timestep_embed, (*self.vidu_blocks, self.final_layer))

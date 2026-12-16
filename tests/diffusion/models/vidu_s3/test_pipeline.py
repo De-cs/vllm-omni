@@ -2423,54 +2423,23 @@ def test_dac_audio_vae_encode_disables_miopen_on_rocm(tmp_path, monkeypatch, roc
     assert torch.backends.cudnn.enabled == before
 
 
-def test_pipeline_refiner_npu_w8a8_backend_validation_and_forwarding(tmp_path, monkeypatch):
-    from vllm_omni.diffusion.models.vidu_s3 import dense_refiner
-    from vllm_omni.platforms.npu.models import vidu_s3 as npu_vidu_s3
+def test_refiner_npu_w8a8_backend(od_config, monkeypatch):
+    import sys
 
-    root = _make_model_index(tmp_path, variants=("avatar-mini",))
+    from vllm_omni.diffusion.models.vidu_s3 import dense_refiner
+
+    od_config.model_config.update(text_encoder_device="cpu", refiner_npu_w8a8_backend="mxfp8")
     monkeypatch.setattr(pipeline_vidu_s3, "get_local_device", lambda: torch.device("cpu"))
     with pytest.raises(ValueError, match="Ascend NPU"):
-        ViduS3Pipeline(
-            od_config=OmniDiffusionConfig(
-                model=str(root),
-                model_class_name="ViduS3Pipeline",
-                task_type="avatar",
-                dtype=torch.bfloat16,
-                enforce_eager=True,
-                parallel_config=DiffusionParallelConfig(tensor_parallel_size=1),
-                model_config={
-                    "model_variant": "avatar-mini",
-                    "text_encoder_device": "cpu",
-                    "refiner_npu_w8a8_backend": "mxfp8",
-                },
-            )
-        )
+        ViduS3Pipeline(od_config=od_config)
 
-    fake_npu = SimpleNamespace(type="npu")
-    monkeypatch.setattr(pipeline_vidu_s3, "get_local_device", lambda: fake_npu)
-    monkeypatch.setattr(npu_vidu_s3, "supports_avatar_acceleration", lambda _d: False)
-    monkeypatch.setattr(npu_vidu_s3, "validate_npu_w8a8_backend", lambda backend, device: None)
-    pipe = ViduS3Pipeline(
-        od_config=OmniDiffusionConfig(
-            model=str(root),
-            model_class_name="ViduS3Pipeline",
-            task_type="avatar",
-            dtype=torch.bfloat16,
-            enforce_eager=True,
-            parallel_config=DiffusionParallelConfig(tensor_parallel_size=1),
-            model_config={
-                "model_variant": "avatar-mini",
-                "text_encoder_device": "cpu",
-                "refiner_npu_w8a8_backend": "mxfp8",
-            },
-        )
-    )
-    captured: dict[str, object] = {}
-    monkeypatch.setattr(
-        pipeline_vidu_s3,
-        "get_world_group",
-        lambda: SimpleNamespace(world_size=1, device_group=None),
-    )
-    monkeypatch.setattr(dense_refiner, "ViduS3DenseRefiner", lambda **kwargs: captured.update(kwargs) or object())
-    pipe.load_refiner()
-    assert captured["npu_w8a8_backend"] == "mxfp8"
+    monkeypatch.setattr(pipeline_vidu_s3, "get_local_device", lambda: SimpleNamespace(type="npu"))
+    npu = SimpleNamespace(get_device_name=lambda _: "Ascend910B4")
+    fake = SimpleNamespace(npu=npu, npu_dynamic_mx_quant=object(), npu_quant_matmul=object(), float8_e8m0fnu=23)
+    monkeypatch.setitem(sys.modules, "torch_npu", fake)
+    with pytest.raises(ValueError, match="Ascend950"):
+        ViduS3Pipeline(od_config=od_config)
+    npu.get_device_name = lambda _: "Ascend950PR"
+    monkeypatch.setattr(pipeline_vidu_s3, "get_world_group", lambda: SimpleNamespace(device_group=None))
+    monkeypatch.setattr(dense_refiner, "ViduS3DenseRefiner", lambda **kwargs: kwargs)
+    assert ViduS3Pipeline(od_config=od_config).load_refiner()["npu_w8a8_backend"] == "mxfp8"

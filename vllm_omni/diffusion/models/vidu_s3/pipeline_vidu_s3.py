@@ -246,6 +246,9 @@ class ViduS3Pipeline(nn.Module, InteractionMixin, SupportImageInput, SupportAudi
             hashes no media. Defaults to 4 for Mini and 0 for Pro; realtime
             keeps none. Under tensor parallelism the text encoder runs on every
             rank and is not cached, so on Pro the option covers media only.
+        refiner_npu_w8a8_backend (str | None):
+            Set to "mxfp8" on Ascend 950 to repack INT8 Refiner weights
+            at load time. Defaults to None (keep INT8).
         refiner_cuda_graph (bool):
             Capture and replay the refiner transformer blocks with
             GraphedForward; incompatible with stage_residency="cpu_offload"
@@ -562,7 +565,7 @@ class ViduS3Pipeline(nn.Module, InteractionMixin, SupportImageInput, SupportAudi
             refiner = ViduS3DenseRefiner(
                 path=self.checkpoint.refiner,
                 device=self.device,
-                npu_w8a8_backend=self.refiner_npu_w8a8_backend,
+                npu_w8a8_backend=getattr(self, "refiner_npu_w8a8_backend", None),
                 task=self.task,
                 cp_group=get_world_group().device_group,
             )
