@@ -342,6 +342,119 @@ def native_int8_linear(x: Tensor, weight: Tensor, scale: Tensor, group_size: int
     return output.reshape(*x.shape[:-1], weight.shape[-1]).to(x.dtype)
 
 
+ALLOWED_NPU_W8A8_BACKENDS = frozenset({"mxfp8"})
+
+
+def supports_mxfp8_w8a8(device: torch.device) -> bool:
+    """Return True when the Ascend device and TorchNPU expose MXFP8 W8A8 ops."""
+    if device.type != "npu":
+        return False
+    import torch_npu
+
+    return (
+        torch_npu.npu.get_device_name(device).startswith("Ascend950")
+        and hasattr(torch_npu, "npu_dynamic_mx_quant")
+        and hasattr(torch_npu, "npu_quant_matmul")
+        and hasattr(torch, "float8_e4m3fn")
+        and hasattr(torch_npu, "float8_e8m0fnu")
+    )
+
+
+def validate_npu_w8a8_backend(backend: str | None, device: torch.device) -> None:
+    """Fail fast when an NPU W8A8 backend is requested on an unsupported device."""
+    if backend is None:
+        return
+    if backend not in ALLOWED_NPU_W8A8_BACKENDS:
+        raise ValueError(f"npu_w8a8_backend must be 'mxfp8' or None, got {backend!r}")
+    if device.type != "npu":
+        raise ValueError(f"npu_w8a8_backend={backend!r} requires an Ascend NPU device, got {device}")
+    import torch_npu
+
+    device_name = torch_npu.npu.get_device_name(device)
+    missing: list[str] = []
+    if not device_name.startswith("Ascend950"):
+        missing.append(f"Ascend950 device (detected {device_name!r})")
+    if not hasattr(torch_npu, "npu_dynamic_mx_quant"):
+        missing.append("torch_npu.npu_dynamic_mx_quant")
+    if not hasattr(torch_npu, "npu_quant_matmul"):
+        missing.append("torch_npu.npu_quant_matmul")
+    if not hasattr(torch, "float8_e4m3fn"):
+        missing.append("torch.float8_e4m3fn")
+    if not hasattr(torch_npu, "float8_e8m0fnu"):
+        missing.append("torch_npu.float8_e8m0fnu")
+    if missing:
+        raise ValueError(f"Device {device} does not support Ascend MXFP8 W8A8; missing: {', '.join(missing)}")
+
+
+def prepare_mxfp8_weight(
+    weight: Tensor,
+    weight_scale: Tensor,
+    group_size: int,
+    device: torch.device,
+) -> tuple[Tensor, Tensor]:
+    """Dequantize a groupwise INT8 weight and quantize it to [K, N] MXFP8 on device."""
+    import torch_npu
+
+    n, k = weight.shape
+    if k % 64 != 0:
+        raise ValueError(f"MXFP8 W8A8 requires in_features divisible by 64, got {k}")
+    w_dev = weight.to(device=device)
+    s_dev = weight_scale.to(device=device, dtype=torch.float32)
+    w_bf16 = (
+        w_dev.view(n, k // group_size, group_size)
+        .to(torch.float32)
+        .mul_(s_dev.unsqueeze(-1))
+        .reshape(n, k)
+        .to(torch.bfloat16)
+    )
+    del w_dev, s_dev
+    w_kn = w_bf16.transpose(0, 1).contiguous()
+    del w_bf16
+    w_mx, w_mx_scale = torch_npu.npu_dynamic_mx_quant(
+        w_kn,
+        axis=-2,
+        round_mode="rint",
+        dst_type=torch.float8_e4m3fn,
+        block_size=32,
+    )
+    return w_mx.contiguous(), w_mx_scale.contiguous()
+
+
+def mxfp8_linear(x: Tensor, weight: Tensor, weight_scale: Tensor) -> Tensor:
+    """Run native Ascend MXFP8 W8A8 quant_matmul on prepacked [K, N] weights."""
+    if x.ndim < 1 or x.shape[-1] != weight.shape[0]:
+        raise ValueError(f"Expected input last dim {weight.shape[0]}, got shape {tuple(x.shape)}")
+    if not x.is_floating_point():
+        raise TypeError(f"MXFP8 W8A8 requires a floating-point input tensor, got {x.dtype}")
+    if x.numel() == 0:
+        return x.new_empty((*x.shape[:-1], weight.shape[-1]))
+
+    import torch_npu
+
+    flat = x.reshape(-1, x.shape[-1])
+    if flat.dtype != torch.bfloat16:
+        flat = flat.bfloat16()
+    flat = flat.contiguous()
+    x_mx, x_mx_scale = torch_npu.npu_dynamic_mx_quant(
+        flat,
+        axis=-1,
+        round_mode="rint",
+        dst_type=torch.float8_e4m3fn,
+        block_size=32,
+    )
+    output = torch_npu.npu_quant_matmul(
+        x_mx,
+        weight,
+        weight_scale,
+        scale_dtype=torch_npu.float8_e8m0fnu,
+        pertoken_scale=x_mx_scale,
+        pertoken_scale_dtype=torch_npu.float8_e8m0fnu,
+        output_dtype=torch.bfloat16,
+        group_sizes=[1, 1, 32],
+    )
+    return output.reshape(*x.shape[:-1], weight.shape[-1]).to(x.dtype)
+
+
 def load_native_w4_cache(model: nn.Module, checkpoint: Path, *, tp_rank: int, tp_size: int) -> None:
     """Use the checkpoint's optional Ascend G16 cache when present."""
     root = checkpoint.parent / "ascend_g16"

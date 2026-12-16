@@ -574,3 +574,97 @@ def test_vidu_dac_audio_vae_staging_roundtrip(device: torch.device, tmp_path) ->
     torch.testing.assert_close(resident_first, resident_second, rtol=0.0, atol=0.0)
     torch.testing.assert_close(first, resident_first, rtol=0.0, atol=0.0)
     torch.testing.assert_close(first, second, rtol=0.0, atol=0.0)
+
+
+def test_npu_mxfp8_validation_and_empty_input(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from vllm_omni.platforms.npu.models import vidu_s3 as npu_vidu_s3
+
+    npu_vidu_s3.validate_npu_w8a8_backend(None, torch.device("cpu"))
+    with pytest.raises(ValueError, match="mxfp8"):
+        npu_vidu_s3.validate_npu_w8a8_backend("unknown", torch.device("cpu"))
+    with pytest.raises(ValueError, match="Ascend NPU"):
+        npu_vidu_s3.validate_npu_w8a8_backend("mxfp8", torch.device("cpu"))
+
+    fake_npu_dev = SimpleNamespace(type="npu")
+    fake_bad_npu = SimpleNamespace(npu=SimpleNamespace(get_device_name=lambda _d: "Ascend910B4"))
+    monkeypatch.setitem(sys.modules, "torch_npu", fake_bad_npu)
+    assert npu_vidu_s3.supports_mxfp8_w8a8(fake_npu_dev) is False
+    with pytest.raises(ValueError, match="Ascend950"):
+        npu_vidu_s3.validate_npu_w8a8_backend("mxfp8", fake_npu_dev)
+
+    fake_a5_npu = SimpleNamespace(
+        npu=SimpleNamespace(get_device_name=lambda _d: "Ascend950PR_957d"),
+        npu_dynamic_mx_quant=object(),
+        npu_quant_matmul=object(),
+        float8_e8m0fnu=23,
+    )
+    monkeypatch.setitem(sys.modules, "torch_npu", fake_a5_npu)
+    assert npu_vidu_s3.supports_mxfp8_w8a8(fake_npu_dev) is True
+    npu_vidu_s3.validate_npu_w8a8_backend("mxfp8", fake_npu_dev)
+
+    w = torch.empty((64, 128), dtype=torch.float8_e4m3fn)
+    s = torch.empty((1, 128, 2), dtype=torch.uint8)
+    out = npu_vidu_s3.mxfp8_linear(torch.empty((0, 64), dtype=torch.bfloat16), w, s)
+    assert out.shape == (0, 128) and out.dtype == torch.bfloat16
+    with pytest.raises(ValueError, match="Expected input last dim 64"):
+        npu_vidu_s3.mxfp8_linear(torch.empty((0, 32), dtype=torch.bfloat16), w, s)
+    with pytest.raises(TypeError, match="floating-point"):
+        npu_vidu_s3.mxfp8_linear(torch.empty((2, 64), dtype=torch.int32), w, s)
+
+
+def test_int8_linear_mxfp8_lifecycle_and_guards(monkeypatch):
+    from vllm_omni.diffusion.models.vidu_s3.layers import GatedMLP, Int8Linear
+    from vllm_omni.platforms.npu.models import vidu_s3 as npu_vidu_s3
+
+    prep_calls = 0
+
+    def _fake_prepare(weight, weight_scale, group_size, device):
+        nonlocal prep_calls
+        prep_calls += 1
+        n, k = weight.shape
+        return (
+            torch.zeros((k, n), dtype=torch.float8_e4m3fn, device=device),
+            torch.zeros((k // 64, n, 2), dtype=torch.uint8, device=device),
+        )
+
+    seen_dtypes: list[torch.dtype] = []
+
+    def _fake_mxfp8_linear(x, weight, weight_scale):
+        seen_dtypes.append(x.dtype)
+        return torch.zeros((*x.shape[:-1], weight.shape[-1]), dtype=x.dtype, device=x.device)
+
+    monkeypatch.setattr(npu_vidu_s3, "prepare_mxfp8_weight", _fake_prepare)
+    monkeypatch.setattr(npu_vidu_s3, "mxfp8_linear", _fake_mxfp8_linear)
+
+    layer = Int8Linear(64, 128, group_size=64, bias=True, dtype=torch.bfloat16)
+    layer.prepare_mxfp8(torch.device("cpu"))
+    layer.prepare_mxfp8(torch.device("cpu"))
+    assert prep_calls == 1
+    assert layer.weight is None and layer.weight_scale is None
+
+    layer.to(dtype=torch.bfloat16)
+    assert layer._mxfp8_weight.dtype == torch.float8_e4m3fn
+    assert layer._mxfp8_weight_scale.dtype == torch.uint8
+
+    with pytest.raises(RuntimeError, match="serialize"):
+        layer.state_dict()
+    with pytest.raises(RuntimeError, match="load state_dict"):
+        layer.load_state_dict({})
+    with pytest.raises(ValueError, match="swiglu=True"):
+        layer(torch.zeros((2, 64), dtype=torch.bfloat16), swiglu=True)
+
+    out = layer(torch.zeros((2, 64), dtype=torch.bfloat16))
+    assert out.shape == (2, 128) and seen_dtypes == [torch.bfloat16]
+
+    # GatedMLP TP path should keep BF16 input for MXFP8 linear_fc2 instead of casting to FP32.
+    mlp = GatedMLP(128, 64, quantized=True, dtype=torch.bfloat16)
+    mlp.linear_fc1.prepare_mxfp8(torch.device("cpu"))
+    mlp.linear_fc2.prepare_mxfp8(torch.device("cpu"))
+    mlp.tp_group = object()
+    monkeypatch.setattr("torch.distributed.all_reduce", lambda tensor, group=None: None)
+    seen_dtypes.clear()
+    _ = mlp(torch.zeros((2, 128), dtype=torch.bfloat16))
+    assert seen_dtypes == [torch.bfloat16, torch.bfloat16]

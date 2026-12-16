@@ -2421,3 +2421,56 @@ def test_dac_audio_vae_encode_disables_miopen_on_rocm(tmp_path, monkeypatch, roc
     assert out.shape[1] == 64
     assert seen == [expected and before]
     assert torch.backends.cudnn.enabled == before
+
+
+def test_pipeline_refiner_npu_w8a8_backend_validation_and_forwarding(tmp_path, monkeypatch):
+    from vllm_omni.diffusion.models.vidu_s3 import dense_refiner
+    from vllm_omni.platforms.npu.models import vidu_s3 as npu_vidu_s3
+
+    root = _make_model_index(tmp_path, variants=("avatar-mini",))
+    monkeypatch.setattr(pipeline_vidu_s3, "get_local_device", lambda: torch.device("cpu"))
+    with pytest.raises(ValueError, match="Ascend NPU"):
+        ViduS3Pipeline(
+            od_config=OmniDiffusionConfig(
+                model=str(root),
+                model_class_name="ViduS3Pipeline",
+                task_type="avatar",
+                dtype=torch.bfloat16,
+                enforce_eager=True,
+                parallel_config=DiffusionParallelConfig(tensor_parallel_size=1),
+                model_config={
+                    "model_variant": "avatar-mini",
+                    "text_encoder_device": "cpu",
+                    "refiner_npu_w8a8_backend": "mxfp8",
+                },
+            )
+        )
+
+    fake_npu = SimpleNamespace(type="npu")
+    monkeypatch.setattr(pipeline_vidu_s3, "get_local_device", lambda: fake_npu)
+    monkeypatch.setattr(npu_vidu_s3, "supports_avatar_acceleration", lambda _d: False)
+    monkeypatch.setattr(npu_vidu_s3, "validate_npu_w8a8_backend", lambda backend, device: None)
+    pipe = ViduS3Pipeline(
+        od_config=OmniDiffusionConfig(
+            model=str(root),
+            model_class_name="ViduS3Pipeline",
+            task_type="avatar",
+            dtype=torch.bfloat16,
+            enforce_eager=True,
+            parallel_config=DiffusionParallelConfig(tensor_parallel_size=1),
+            model_config={
+                "model_variant": "avatar-mini",
+                "text_encoder_device": "cpu",
+                "refiner_npu_w8a8_backend": "mxfp8",
+            },
+        )
+    )
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        pipeline_vidu_s3,
+        "get_world_group",
+        lambda: SimpleNamespace(world_size=1, device_group=None),
+    )
+    monkeypatch.setattr(dense_refiner, "ViduS3DenseRefiner", lambda **kwargs: captured.update(kwargs) or object())
+    pipe.load_refiner()
+    assert captured["npu_w8a8_backend"] == "mxfp8"

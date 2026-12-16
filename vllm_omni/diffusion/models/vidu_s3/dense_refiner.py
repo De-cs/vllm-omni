@@ -87,6 +87,7 @@ class ViduS3DenseRefiner(nn.Module):
         device: str | int | torch.device | None = None,
         dtype: str | torch.dtype = "bf16",
         gemm_backend: str | None = None,
+        npu_w8a8_backend: str | None = None,
         task: str = "avatar",
         cp_group: dist.ProcessGroup | None = None,
         tp_group=None,
@@ -102,7 +103,14 @@ class ViduS3DenseRefiner(nn.Module):
         self.device = resolve_gpu_device(device)
         if self.device.type != "npu" and not is_gpu_device(self.device):
             raise ValueError("Refiner requires a GPU or Ascend NPU device")
+        if npu_w8a8_backend is not None:
+            if gemm_backend != "int8":
+                raise ValueError("Refiner npu_w8a8_backend requires gemm_backend='int8'")
+            from vllm_omni.platforms.npu.models.vidu_s3 import validate_npu_w8a8_backend
+
+            validate_npu_w8a8_backend(npu_w8a8_backend, self.device)
         self.task, self.gemm_backend, self.dtype = task, gemm_backend, torch.bfloat16
+        self.npu_w8a8_backend = npu_w8a8_backend
         self.cp_group = cp_group
 
         if path is None:
@@ -157,6 +165,10 @@ class ViduS3DenseRefiner(nn.Module):
             self.final_layer = FinalLayer(hidden, channels)
             self.upscaler = LatentUpscaler(channels, config["upscaler_channels"], config["upscaler_blocks"]).float()
         load_weights(self, self.path)
+        if self.npu_w8a8_backend == "mxfp8":
+            for module in self.modules():
+                if isinstance(module, Int8Linear):
+                    module.prepare_mxfp8(self.device)
         precompute_device = self.device if ascend_fast_mode(self.device) else torch.device("cpu")
         if precompute_device.type == "npu":
             move_adaln_to_device(self.device, self.timestep_embed, (*self.vidu_blocks, self.final_layer))

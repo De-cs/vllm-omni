@@ -309,6 +309,11 @@ class ViduS3Pipeline(nn.Module, InteractionMixin, SupportImageInput, SupportAudi
             from vllm_omni.platforms.npu.models.vidu_s3 import supports_avatar_acceleration
 
             self.ascend_avatar_fast = supports_avatar_acceleration(self.device)
+        self.refiner_npu_w8a8_backend: str | None = cfg.get("refiner_npu_w8a8_backend")
+        if self.refiner_npu_w8a8_backend is not None:
+            from vllm_omni.platforms.npu.models.vidu_s3 import validate_npu_w8a8_backend
+
+            validate_npu_w8a8_backend(self.refiner_npu_w8a8_backend, self.device)
         self.loaded = False
         resident = cfg.get("keep_models_resident", None if self.variant == "mini" else False)
         if resident is not None and not isinstance(resident, bool):
@@ -557,6 +562,7 @@ class ViduS3Pipeline(nn.Module, InteractionMixin, SupportImageInput, SupportAudi
             refiner = ViduS3DenseRefiner(
                 path=self.checkpoint.refiner,
                 device=self.device,
+                npu_w8a8_backend=self.refiner_npu_w8a8_backend,
                 task=self.task,
                 cp_group=get_world_group().device_group,
             )
