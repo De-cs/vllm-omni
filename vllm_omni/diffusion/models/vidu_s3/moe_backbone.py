@@ -21,7 +21,7 @@ from vllm_omni.platforms import current_omni_platform
 
 from .kernels.gemm import dense_bucket_splits
 from .kernels.moe_gemm import ExpertRouting, dispatch, expert_tuning_rows
-from .kernels.rope import RotaryPhases, apply_rotary, temporal_rotary, video_rotary
+from .kernels.rope import RotaryPhases, apply_rotary, qkv_norm_rope, temporal_rotary, video_rotary
 from .kernels.shuffle_weighted_sum import shuffle_weighted_sum
 from .kv_history import BODY_FRAMES, CACHE_FRAME_LIMITS, ViduS3PagedHistory
 from .layers import (
@@ -1066,10 +1066,17 @@ class MoEAttention(nn.Module):
         if caption_kv is None:
             caption_counts = sequence_counts(pos.caption_tokens, self.tp_group)
             caption = gather_sequence(caption, caption_counts, self.tp_group)
-        qkv = self.x_qkv(video)
-        q, raw_k, v = (x.contiguous() for x in qkv.unflatten(-1, shape).unbind(-2))
-        del qkv
-        aq, raw_ak, av = (x.contiguous() for x in self.a_qkv(audio).unflatten(-1, shape).unbind(-2))
+        q, k, v, raw_k = qkv_norm_rope(
+            self.x_qkv(video).unflatten(-1, shape), self.q_layernorm, self.k_layernorm, pos.video, pro=True, raw=True
+        )
+        aq, ak, av, raw_ak = qkv_norm_rope(
+            self.a_qkv(audio).unflatten(-1, shape),
+            self.a_q_layernorm,
+            self.a_k_layernorm,
+            pos.audio,
+            pro=True,
+            raw=True,
+        )
         if caption_kv is None:
             cq, ck, cv = (x.contiguous() for x in self.c_qkv(caption).unflatten(-1, shape).unbind(-2))
             cq, ck = self.c_q_layernorm(cq), self.c_k_layernorm(ck)
@@ -1078,18 +1085,7 @@ class MoEAttention(nn.Module):
         else:
             ck, cv = caption_kv
         identity = self.r_embed.weight[0].to(q.dtype)
-        q = (
-            apply_rotary(q, pos.video, norm_weight=self.q_layernorm.weight, apply_norm=True, norm_bf16_gain=True)
-            + identity
-        )
-        k = (
-            apply_rotary(raw_k, pos.video, norm_weight=self.k_layernorm.weight, apply_norm=True, norm_bf16_gain=True)
-            + identity
-        )
-        aq = apply_rotary(aq, pos.audio, norm_weight=self.a_q_layernorm.weight, apply_norm=True, norm_bf16_gain=True)
-        ak = apply_rotary(
-            raw_ak, pos.audio, norm_weight=self.a_k_layernorm.weight, apply_norm=True, norm_bf16_gain=True
-        )
+        q, k = q + identity, k + identity
         video_keys, video_values, audio_keys, audio_values = [], [], [], []
         if history:
             hk, hv, hak, history_audio_value = (torch.cat(parts) for parts in zip(*history))
@@ -1165,12 +1161,8 @@ class MoEAttention(nn.Module):
                 self.x_qkv(refs[offset : offset + size]).unflatten(-1, shape),
                 self.tp_group,
             )
-            rq, rk, rv = (x.contiguous() for x in rqkv.unbind(-2))
-            rq = apply_rotary(
-                rq, rope, norm_weight=self.q_layernorm.weight, apply_norm=True, norm_bf16_gain=True, fused=True
-            )
-            rk = apply_rotary(
-                rk, rope, norm_weight=self.k_layernorm.weight, apply_norm=True, norm_bf16_gain=True, fused=True
+            rq, rk, rv, _ = qkv_norm_rope(
+                rqkv, self.q_layernorm, self.k_layernorm, rope, pro=True, fused=True, cache=False
             )
             # Segment rotations intentionally happen in BF16 after spatial RoPE.
             ref_queries.append(apply_rotary(rq, reference_segment, low_precision=True))
@@ -1216,23 +1208,23 @@ class MoEAttention(nn.Module):
     ):
         shape = (self.heads, 3, self.head_dim)
         counts = sequence_counts(pos.video.cos.shape[0], self.tp_group)
-        qkv = self.x_qkv(gather_sequence(video, counts, self.tp_group))
-        q, k, v = (x.contiguous() for x in qkv.unflatten(-1, shape).unbind(-2))
-        del qkv
-        normalized_k = self.k_layernorm(k)
-        q = apply_rotary(
-            q, pos.video, norm_weight=self.q_layernorm.weight, apply_norm=True, norm_bf16_gain=True, fused=True
+        q, k, v, normalized_k = qkv_norm_rope(
+            self.x_qkv(gather_sequence(video, counts, self.tp_group)).unflatten(-1, shape),
+            self.q_layernorm,
+            self.k_layernorm,
+            pos.video,
+            pro=True,
+            fused=True,
         )
-        k = apply_rotary(normalized_k, pos.video, fused=True)
         if source is not None:
-            qkv = self.x_qkv(gather_sequence(source, counts, self.tp_group))
-            sq, sk, sv = (x.contiguous() for x in qkv.unflatten(-1, shape).unbind(-2))
-            del qkv
-            sq = apply_rotary(
-                sq, pos.video, norm_weight=self.q_layernorm.weight, apply_norm=True, norm_bf16_gain=True, fused=True
-            )
-            sk = apply_rotary(
-                sk, pos.video, norm_weight=self.k_layernorm.weight, apply_norm=True, norm_bf16_gain=True, fused=True
+            sq, sk, sv, _ = qkv_norm_rope(
+                self.x_qkv(gather_sequence(source, counts, self.tp_group)).unflatten(-1, shape),
+                self.q_layernorm,
+                self.k_layernorm,
+                pos.video,
+                pro=True,
+                fused=True,
+                cache=False,
             )
             sq = apply_rotary(sq, pos.source_segment, low_precision=True)
             sk = apply_rotary(sk, pos.source_segment, low_precision=True)

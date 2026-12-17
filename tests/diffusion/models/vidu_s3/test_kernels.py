@@ -874,3 +874,217 @@ def test_vidu_s3_video_codec_fast_path_interleaved_causal_parity(device: torch.d
     for got, expected in zip(cl_reenc, ref_reenc, strict=True):
         assert torch.isfinite(got).all()
         assert torch.allclose(got, expected, atol=5e-2, rtol=5e-2)
+
+
+@pytest.mark.parametrize("device", [_ASCEND[1]], indirect=True)
+@pytest.mark.parametrize(
+    ("width", "groups", "dtype"),
+    [
+        (64, 3, torch.bfloat16),
+        (128, 3, torch.bfloat16),
+        (128, 1, torch.bfloat16),
+        (64, 3, torch.float16),
+        (128, 3, torch.float32),
+    ],
+)
+def test_vidu_cannbot_w8a8(device: torch.device, width: int, groups: int, dtype: torch.dtype, monkeypatch) -> None:
+    from unittest.mock import patch
+
+    pytest.importorskip("cannbotdsl")
+    from vllm_omni.platforms.npu.models import vidu_s3, vidu_s3_cannbot
+
+    generator = torch.Generator().manual_seed(91)
+    x = torch.randn(129, groups * width, dtype=dtype, generator=generator)
+    x[:2].zero_()
+    x[1, :3] = torch.tensor([2.328125, 1.1640625, -1.1640625])
+    weights = torch.randint(-127, 128, (77, groups, width), dtype=torch.int8, generator=generator)
+    scales = torch.rand(77, groups, generator=generator) * 0.01
+    x, weights, scales = (t.to(device) for t in (x, weights, scales))
+    rows = x.float().view(-1, groups, width)
+    expected_scale = rows.abs().amax(dim=-1).clamp_min(1e-6) * (1.0 / 127.0)
+    expected_q = vidu_s3._quantize_int8(rows, expected_scale.unsqueeze(-1))
+    q, scale = vidu_s3_cannbot._quantize_rows(x, width, 1e-6)
+    torch.testing.assert_close(q, expected_q, rtol=0, atol=0)
+    torch.testing.assert_close(scale, expected_scale, rtol=0, atol=0)
+
+    switch = "VLLM_OMNI_VIDU_S3_CANNBOT_MATMUL"
+    monkeypatch.delenv(switch, raising=False)
+    expected = vidu_s3.groupwise_int8_linear(x, weights, scales, min_amax=1e-6)
+    monkeypatch.setenv(switch, "1")
+    with patch.object(vidu_s3_cannbot, "groupwise_int8_linear", wraps=vidu_s3_cannbot.groupwise_int8_linear) as op:
+        actual = vidu_s3.groupwise_int8_linear(x, weights, scales, min_amax=1e-6)
+    op.assert_called_once()
+    # ACLNN reduces tiles of groups together, while the DSL accumulates one group at a time.
+    torch.testing.assert_close(actual, expected, rtol=torch.finfo(dtype).eps, atol=2e-5)
+
+
+@pytest.mark.parametrize("device", [_ASCEND[1]], indirect=True)
+def test_vidu_cannbot_short_quant_graph(device: torch.device, monkeypatch) -> None:
+    pytest.importorskip("cannbotdsl")
+    from vllm_omni.platforms.npu.graph_tools import NPUExactGraphRunner
+    from vllm_omni.platforms.npu.models import vidu_s3_cannbot as dsl
+
+    if not NPUExactGraphRunner.is_supported() or not hasattr(torch.npu, "graph_pool_handle"):
+        pytest.skip("Requires NPUGraph with a dedicated graph pool")
+    monkeypatch.setenv("VLLM_OMNI_VIDU_S3_CANNBOT_QUANT_GRAPH", "1")
+    x = torch.randn((4128, 4096), device=device, dtype=torch.bfloat16)
+    for width in (64, 128):
+        ref, scale = dsl._quantize_eager(x, width, 1e-6)
+        dsl._quantize_rows(x, width, 1e-6)
+        prev, prev_scale = dsl._quantize_rows(x, width, 1e-6)
+        current, current_scale = dsl._quantize_rows(-x, width, 1e-6)
+        torch.testing.assert_close(current, -ref, rtol=0, atol=0)
+        torch.testing.assert_close(prev, ref, rtol=0, atol=0)
+        torch.testing.assert_close(prev_scale, scale, rtol=0, atol=0)
+        torch.testing.assert_close(current_scale, scale, rtol=0, atol=0)
+    assert dsl._graph_state.runner.stats["hits"] >= 4
+
+
+@pytest.mark.parametrize("device", _ASCEND[1:], indirect=True)
+@pytest.mark.parametrize(("pro", "raw", "heads"), [(False, False, 32), (True, False, 8), (True, True, 8)])
+@pytest.mark.parametrize("audio", [False, True])
+@torch.inference_mode()
+def test_vidu_cannbot_qkv_norm_rope(
+    device: torch.device, pro: bool, raw: bool, heads: int, audio: bool, monkeypatch
+) -> None:
+    from unittest.mock import patch
+
+    pytest.importorskip("cannbotdsl")
+    from vllm_omni.diffusion.models.vidu_s3.kernels.rope import qkv_norm_rope, temporal_rotary, video_rotary
+    from vllm_omni.diffusion.models.vidu_s3.layers import RMSNorm
+    from vllm_omni.diffusion.models.vidu_s3.moe_backbone import RMSNorm as ProRMSNorm
+    from vllm_omni.platforms.npu.models import vidu_s3_norm_rope
+
+    generator = torch.Generator().manual_seed(317)
+    x = torch.randn(63, heads, 3, 128, generator=generator, dtype=torch.bfloat16).to(device)
+    x[0].zero_()
+    x[1].mul_(1e-4)
+    mode = "exp" if pro else "exp2"
+    phases = (
+        temporal_rotary(2, 63, 32, device, mode=mode) if audio else video_rotary([(3, 3, 7)], 2, 128, device, mode=mode)
+    )
+    norms = [ProRMSNorm(128) if pro else RMSNorm(128, dtype=torch.bfloat16) for _ in range(2)]
+    for norm in norms:
+        norm.weight.copy_(torch.rand(128, generator=generator) + 0.5)
+        norm.to(device)
+    monkeypatch.delenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", raising=False)
+    expected = qkv_norm_rope(x, *norms, phases, pro=pro, raw=raw, fused=pro and not raw)
+    monkeypatch.setenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", "1")
+    with patch.object(vidu_s3_norm_rope, "norm_rope", wraps=vidu_s3_norm_rope.norm_rope) as op:
+        actual = qkv_norm_rope(x, *norms, phases, pro=pro, raw=raw, fused=pro and not raw)
+        op.assert_called_once()
+        # Non-contiguous QKV still uses the regular model implementation.
+        view = x[:, ::2]
+        fallback = qkv_norm_rope(view, *norms, phases, pro=pro, raw=raw, fused=pro and not raw)
+        op.assert_called_once()
+    for i, (got, ref) in enumerate(zip(actual, expected, strict=True)):
+        assert got.is_contiguous()
+        torch.testing.assert_close(fallback[i], ref[:, ::2], rtol=0, atol=0)
+        if i == 2 or (raw and i == 3):
+            torch.testing.assert_close(got, x[:, :, 2 if i == 2 else 1], rtol=0, atol=0)
+        else:
+            torch.testing.assert_close(got, ref, rtol=0.008, atol=0.008)
+
+
+@pytest.mark.parametrize("device", [_ASCEND[1]], indirect=True)
+@torch.inference_mode()
+def test_vidu_cannbot_prepared_kv(device: torch.device, monkeypatch) -> None:
+    """Keep Mini's history key unbiased while writing rotated K to the live KV slot."""
+    from unittest.mock import patch
+
+    pytest.importorskip("cannbotdsl")
+    from vllm_omni.diffusion.models.vidu_s3.kernels.rope import qkv_norm_rope, video_rotary
+    from vllm_omni.diffusion.models.vidu_s3.layers import RMSNorm
+    from vllm_omni.platforms.npu.models import vidu_s3_norm_rope
+
+    x = torch.randn(17, 32, 3, 128, dtype=torch.bfloat16, device=device)
+    phases = video_rotary([(1, 1, 17)], 0, 128, device, mode="exp2")
+    norms = [RMSNorm(128, dtype=x.dtype).to(device) for _ in range(2)]
+    bias = torch.randn(128, device=device, dtype=x.dtype)
+    keys = x.new_zeros((19, 32, 128))
+    monkeypatch.setenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", "1")
+    with patch.object(vidu_s3_norm_rope, "norm_rope", wraps=vidu_s3_norm_rope.norm_rope) as op:
+        q, k, v, history = qkv_norm_rope(x, *norms, phases)
+        q_bias, _, v_bias, saved = qkv_norm_rope(x, *norms, phases, add_bias=bias, k_out=keys[1:-1], write=False)
+        assert op.call_count == 2
+    torch.testing.assert_close(q_bias, q + bias, atol=0, rtol=0)
+    torch.testing.assert_close(keys[1:-1], k + bias, atol=0, rtol=0)
+    torch.testing.assert_close(v_bias, v, atol=0, rtol=0)
+    torch.testing.assert_close(saved, history, atol=0, rtol=0)
+    assert torch.count_nonzero(keys[0]).item() == torch.count_nonzero(keys[-1]).item() == 0
+
+
+@pytest.mark.parametrize("device", _ASCEND[1:], indirect=True)
+@pytest.mark.parametrize("audio", [False, True])
+@torch.inference_mode()
+def test_vidu_cannbot_refiner_norm_rope(device: torch.device, audio: bool, monkeypatch) -> None:
+    from unittest.mock import patch
+
+    pytest.importorskip("cannbotdsl")
+    from vllm_omni.diffusion.models.vidu_s3.dense_refiner import refiner_norm_rope
+    from vllm_omni.diffusion.models.vidu_s3.kernels.rope import temporal_rotary, video_rotary
+    from vllm_omni.diffusion.models.vidu_s3.layers import RMSNorm
+    from vllm_omni.platforms.npu.models import vidu_s3_norm_rope
+
+    gen = torch.Generator().manual_seed(700)
+    x = torch.randn(1, 15, 8, 3, 128, generator=gen, dtype=torch.bfloat16).to(device).permute(1, 2, 0, 3, 4)
+    phases = (
+        temporal_rotary(2, 15, 32, device, mode="exp")
+        if audio
+        else video_rotary([(1, 3, 5)], 2, 128, device, mode="exp")
+    )
+    norms = [RMSNorm(128, dtype=torch.bfloat16).to(device) for _ in range(2)]
+    for norm in norms:
+        norm.weight.copy_(torch.rand(128, generator=gen) + 0.5)
+    monkeypatch.delenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", raising=False)
+    expected = refiner_norm_rope(x, *norms, phases)
+    monkeypatch.setenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", "1")
+    with patch.object(vidu_s3_norm_rope, "norm_rope", wraps=vidu_s3_norm_rope.norm_rope) as op:
+        actual = refiner_norm_rope(x, *norms, phases)
+        op.assert_called_once()
+    for got, ref in zip(actual, expected, strict=True):
+        assert got.shape == (1, 8, 15, 128)
+        torch.testing.assert_close(got, ref, rtol=0.008, atol=2e-6)
+    torch.testing.assert_close(actual[2], expected[2], rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("device", _ASCEND[1:], indirect=True)
+@pytest.mark.parametrize(("pro", "raw", "heads"), [(False, False, 32), (True, True, 8), (True, False, 8)])
+@pytest.mark.parametrize("tokens", [17, 4128, 16512])
+@torch.inference_mode()
+def test_vidu_norm_rope_direct(
+    device: torch.device, pro: bool, raw: bool, heads: int, tokens: int, monkeypatch
+) -> None:
+    from unittest.mock import patch
+
+    cbd = pytest.importorskip("cannbotdsl")
+    if not hasattr(cbd, "export_device"):
+        pytest.skip("Requires CANNBot device export")
+    from vllm_omni.platforms.npu.models import vidu_s3, vidu_s3_norm_rope
+
+    monkeypatch.setenv("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE", "1")
+    switch = "VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE_DIRECT"
+    x = torch.randn(tokens, heads, 3, 128, dtype=torch.bfloat16, device=device)
+    qw, kw = torch.randn(2, 128, dtype=x.dtype, device=device).unbind()
+    angle = torch.randn(tokens, 64, device=device)
+    c, s = angle.cos(), angle.sin()
+
+    def run():
+        return vidu_s3.fused_norm_rope(x, qw, kw, c, s, (32, 48, 48), pro=pro, raw=raw)
+
+    monkeypatch.setenv(switch, "0")
+    ref = run()
+    monkeypatch.setenv(switch, "1")
+    stream = torch.npu.Stream(device=device)
+    stream.wait_stream(torch.npu.current_stream(device))
+    with (
+        torch.npu.stream(stream),
+        patch.object(vidu_s3_norm_rope, "_program", side_effect=AssertionError("direct path missed")),
+    ):
+        actual = run()
+        x.zero_()
+        later = run()
+    torch.npu.current_stream(device).wait_stream(stream)
+    for expected, got, zero in zip(ref, actual, later, strict=True):
+        torch.testing.assert_close(got, expected, atol=0, rtol=0)
+        assert torch.count_nonzero(zero).item() == 0
