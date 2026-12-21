@@ -435,56 +435,6 @@ def _apply_rms_norm_torch(
     return normalized.to(orig_dtype) if intermediate_cast else normalized
 
 
-def qkv_norm_rope(
-    qkv: Tensor,
-    q_norm: torch.nn.Module,
-    k_norm: torch.nn.Module,
-    phases: RotaryPhases,
-    *,
-    pro: bool = False,
-    raw: bool = False,
-    fused: bool = False,
-    cache: bool = True,
-    add_bias: Tensor | None = None,
-    k_out: Tensor | None = None,
-    write: bool = True,
-) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-    """Return rotated Q/K, V and the pre-RoPE K required by streaming history.
-
-    Pro Avatar re-normalizes history, so it caches K before RMSNorm. Mini
-    and Pro Editing cache normalized K. Sink selection stays at the caller.
-    """
-    if qkv.device.type == "npu":
-        from vllm_omni.platforms.npu.models import vidu_s3
-
-        result = vidu_s3.fused_norm_rope(qkv, q_norm.weight, k_norm.weight, *phases, pro=pro, raw=raw)
-        if result is not None:
-            q, k, v, history = result
-            assert history is not None
-            if add_bias is not None:
-                q, k = q + add_bias, k + add_bias
-            if k_out is not None:
-                k_out.copy_(k)
-            return q, k, v, history
-
-    # Preserve native fused normalization and direct writes into the KV buffer.
-    q, k, v = qkv.unbind(-2)
-    if pro:
-        q, k = q.contiguous(), k.contiguous()
-    q = apply_rotary(
-        q, phases, norm_weight=q_norm.weight, apply_norm=True, norm_bf16_gain=pro, fused=fused, add_bias=add_bias
-    )
-    if raw or not cache:
-        history = k
-        k = apply_rotary(
-            k, phases, norm_weight=k_norm.weight, apply_norm=True, norm_bf16_gain=pro, fused=fused, add_bias=add_bias
-        )
-    else:
-        history = k_norm(k)
-        k = apply_rotary(history, phases, fused=fused, add_bias=add_bias, out=k_out)
-    return q, k, v.contiguous() if write else v, history
-
-
 def apply_rotary(
     x: Tensor,
     phases: RotaryPhases,

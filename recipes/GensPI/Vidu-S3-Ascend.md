@@ -188,51 +188,12 @@ validate the completed MP4 with both commands above. The resulting
 For Avatar and Editing over WebSocket, see the
 [Ascend 950DT streaming recipe](./Vidu-S3-NPU-950DT.md).
 
-## Optional CANNBot DSL kernels on Ascend 950DT
+## Optional CANNBot DSL W8A8 projections on Ascend 950DT
 
-Install `cannbot-dsl` and a working CANN compiler in the runtime environment
-(tested with `cannbot-dsl` 0.8.2 and CANN 9.3.0). Both kernel paths are
-opt-in and import the package only when selected. The first call for a new
-shape and dtype may compile a program. Warm up each target resolution
+Install `cannbot-dsl` and a CANN compiler in the runtime environment
+(tested with `cannbot-dsl` 0.8.2 and CANN 9.3.0). The first call for a new
+shape or dtype may compile a program. Warm up each target resolution
 before serving requests.
-
-### Fused QKV normalization and RoPE
-
-Set `VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE=1` to fuse Q/K RMSNorm and
-RoPE in Mini and Pro independently of the W8A8 switch. Warm up each shape before
-timing or capturing a graph. The kernel consumes contiguous BF16
-`[tokens, local_heads, 3, 128]` QKV, BF16 gains and FP32 phase tables.
-It pairs channels separately within the video groups (32, 48, 48).
-Audio rotates only the first 32 channels. The refiner uses this path for
-batch size one and keeps FP32 through the rotation. Unsupported layouts,
-other devices, and separate history or segment rotations use the default path.
-
-The kernel also writes V and the backbone history key. Pro Avatar saves
-the original K. Mini and Pro Editing save the normalized K before rotation.
-The existing sink selection and identity additions run outside the kernel.
-
-For any positive video token count and 8 or 32 local heads, the backbone uses
-`cannbotdsl.export_device` to compile the same kernel for the input shape.
-The process caches up to 32 launchers keyed by token count, local head count,
-Pro and raw-key flags, and vector core count. A cache miss requires `bisheng`
-on PATH. Each call uses the current TorchNPU stream, the caller's input
-addresses, and fresh outputs.
-During graph capture, for unsupported layouts, or if the device export
-cannot be compiled, the standard DSL provider handles the call. To force
-the provider, set `VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE_DIRECT=0`.
-
-Run the benchmark from the repository root on one 950DT. For each token count
-it checks that direct launch and the DSL provider produce identical outputs
-and reports both alongside the default NPU implementation. It measures
-median NPU event time and host submission time for packed QKV through the
-history output, excluding projection, attention, communication and initial
-compilation. Submission and device execution can overlap.
-
-```bash
-python -m benchmarks.diffusion.bench_vidu_s3_norm_rope --tokens 4128 16512 --rounds 9 --iters 20
-```
-
-### W8A8 projections
 
 Set `VLLM_OMNI_VIDU_S3_CANNBOT_MATMUL=1` to use the DSL row quantizer and
 INT8 matrix multiplication with per-group scales on Ascend 950DT. This

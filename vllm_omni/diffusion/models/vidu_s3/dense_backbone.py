@@ -17,7 +17,7 @@ from vllm_omni.diffusion.cuda_graph import GraphedForward
 from vllm_omni.experimental.ar_diffusion.kv_cache.segmented import ARDiffusionSegmentedKVState
 from vllm_omni.platforms import current_omni_platform
 
-from .kernels.rope import RotaryPhases, apply_rotary, qkv_norm_rope, temporal_rotary, video_rotary
+from .kernels.rope import RotaryPhases, apply_rotary, temporal_rotary, video_rotary
 from .kv_history import BODY_AUDIO, BODY_FRAMES, CACHE_FRAME_LIMITS, HEAD_AUDIO, ViduS3PagedHistory
 from .layers import (
     AdaLN,
@@ -999,8 +999,11 @@ class DenseAttention(nn.Module):
 
         band = slice(self.head_start, self.head_start + self.local_heads)
         aqkv = self.a_qkv(audio).unflatten(-1, shape)[:, band]
-        aq, ak, av, audio_k = qkv_norm_rope(aqkv, self.a_q_layernorm, self.a_k_layernorm, audio_rope)
-        raw_audio = KV(audio_k, av)
+        aq, ak, av = aqkv.unbind(-2)
+        ak, av = self.a_k_layernorm(ak), av.contiguous()
+        raw_audio = KV(ak, av)
+        aq = apply_rotary(aq, audio_rope, norm_weight=self.a_q_layernorm.weight, apply_norm=True)
+        ak = apply_rotary(ak, audio_rope)
         audio_kv = KV(ak, av)
         keys, values = [ak, ck], [av, cv]
         if history:
@@ -1014,7 +1017,10 @@ class DenseAttention(nn.Module):
         if reference is not None:
             ref_counts = sequence_counts(ref_rope.cos.shape[0], self.cp_group)
             rqkv = sequence_to_heads(self.x_qkv(reference).unflatten(-1, shape), ref_counts, self.cp_group)
-            rq, rk, rv, _ = qkv_norm_rope(rqkv, self.q_layernorm, self.k_layernorm, ref_rope, cache=False)
+            rq, rk, rv = rqkv.unbind(-2)
+            rq = apply_rotary(rq, ref_rope, norm_weight=self.q_layernorm.weight, apply_norm=True)
+            rk = apply_rotary(rk, ref_rope, norm_weight=self.k_layernorm.weight, apply_norm=True)
+            rv = rv.contiguous()
             if self.r_embed is not None:
                 identity = self.r_embed(reference_ids).unsqueeze(1)
                 rq, rk = rq + identity, rk + identity
@@ -1043,7 +1049,10 @@ class DenseAttention(nn.Module):
         shape = (self.heads, 3, self.head_dim)
         band = slice(self.head_start, self.head_start + self.local_heads)
         aqkv = self.a_qkv(audio).unflatten(-1, shape)[:, band]
-        aq, ak, av, ak_raw = qkv_norm_rope(aqkv, self.a_q_layernorm, self.a_k_layernorm, audio_rope)
+        aq, ak, av = aqkv.unbind(-2)
+        ak_raw, av = self.a_k_layernorm(ak), av.contiguous()
+        aq = apply_rotary(aq, audio_rope, norm_weight=self.a_q_layernorm.weight, apply_norm=True)
+        ak = apply_rotary(ak_raw, audio_rope)
         if hk.shape[0] > 0:
             keys = torch.cat((apply_rotary(hk, history_rope), ak, ck))
             values = torch.cat((hv, av, cv))
@@ -1107,20 +1116,39 @@ class DenseAttention(nn.Module):
     ):
         counts = sequence_counts(video_rope.cos.shape[0], self.cp_group)
         qkv = self.x_qkv(video).unflatten(-1, (self.heads, 3, self.head_dim))
-        packed = sequence_to_heads(qkv, counts, self.cp_group)
+        q, k, v = sequence_to_heads(qkv, counts, self.cp_group).unbind(-2)
         identity = None if self.r_embed is None else self.r_embed.weight[0]
         if prepared_kv is not None:
             k_slot = prepared_kv.key.narrow(0, prepared_kv.current_start, prepared_kv.current_len)
             v_slot = prepared_kv.value.narrow(0, prepared_kv.current_start, prepared_kv.current_len)
-            q, _, v, k_norm = qkv_norm_rope(
-                packed, self.q_layernorm, self.k_layernorm, video_rope, add_bias=identity, k_out=k_slot, write=write
+            q = apply_rotary(
+                q,
+                video_rope,
+                norm_weight=self.q_layernorm.weight,
+                apply_norm=True,
+                add_bias=identity,
             )
-            v_slot.copy_(v)
-            current: KV | None = KV(k_norm, v) if write else None
+            k_norm = self.k_layernorm(k)
+            apply_rotary(k_norm, video_rope, add_bias=identity, out=k_slot)
+            if write:
+                v_cont = v.contiguous()
+                v_slot.copy_(v_cont)
+                current: KV | None = KV(k_norm, v_cont)
+            else:
+                v_slot.copy_(v)
+                current = None
             out = self.attend(q[None], prepared_kv.key[None], prepared_kv.value[None])[0]
             return self.x_proj(heads_to_sequence(out, counts, self.cp_group).flatten(1)), current
-        q, k, v, k_norm = qkv_norm_rope(packed, self.q_layernorm, self.k_layernorm, video_rope, add_bias=identity)
-        current = KV(k_norm, v)
+        k, v = self.k_layernorm(k), v.contiguous()
+        current = KV(k, v)
+        q = apply_rotary(
+            q,
+            video_rope,
+            norm_weight=self.q_layernorm.weight,
+            apply_norm=True,
+            add_bias=identity,
+        )
+        k = apply_rotary(k, video_rope, add_bias=identity)
         keys, values = [], []
         assert conditions is not None
         if conditions.reference is not None:
@@ -1138,11 +1166,12 @@ class DenseAttention(nn.Module):
 
     def prefill_editing(self, reference, caption, reference_rope, reference_segment):
         shape = (self.heads, 3, self.head_dim)
-        rq, rk, rv, _ = qkv_norm_rope(
-            self.x_qkv(reference).unflatten(-1, shape), self.q_layernorm, self.k_layernorm, reference_rope, cache=False
-        )
+        rq, rk, rv = self.x_qkv(reference).unflatten(-1, shape).unbind(-2)
+        rq = apply_rotary(rq, reference_rope, norm_weight=self.q_layernorm.weight, apply_norm=True)
+        rk = apply_rotary(rk, reference_rope, norm_weight=self.k_layernorm.weight, apply_norm=True)
         rq = apply_rotary(rq, reference_segment, low_precision=True)
         rk = apply_rotary(rk, reference_segment, low_precision=True)
+        rv = rv.contiguous()
         cq, ck, cv = self.c_qkv(caption).unflatten(-1, shape).unbind(-2)
         cq, ck, cv = self.c_q_layernorm(cq), self.c_k_layernorm(ck), cv.contiguous()
         out = self.attend(rq[None], torch.cat((rk, ck))[None], torch.cat((rv, cv))[None])[0].flatten(1)
@@ -1182,15 +1211,21 @@ class DenseAttention(nn.Module):
         shape = (self.heads, 3, self.head_dim)
         counts = sequence_counts(pos.video.cos.shape[0], self.cp_group)
         xqkv = sequence_to_heads(self.x_qkv(target).unflatten(-1, shape), counts, self.cp_group)
-        xq, xk, xv, normalized_k = qkv_norm_rope(xqkv, self.q_layernorm, self.k_layernorm, pos.video)
-        raw_video = KV(normalized_k, xv)
+        xq, xk, xv = xqkv.unbind(-2)
+        xk, xv = self.k_layernorm(xk), xv.contiguous()
+        raw_video = KV(xk, xv)
+        xq = apply_rotary(xq, pos.video, norm_weight=self.q_layernorm.weight, apply_norm=True)
+        xk = apply_rotary(xk, pos.video)
 
         if source_kv is None:
             nqkv = sequence_to_heads(self.x_qkv(source).unflatten(-1, shape), counts, self.cp_group)
-            nq, nk, nv, _ = qkv_norm_rope(nqkv, self.q_layernorm, self.k_layernorm, pos.video, cache=False)
+            nq, nk, nv = nqkv.unbind(-2)
+            nq = apply_rotary(nq, pos.video, norm_weight=self.q_layernorm.weight, apply_norm=True)
+            nk = apply_rotary(nk, pos.video, norm_weight=self.k_layernorm.weight, apply_norm=True)
             # R1 uses a full-head segment rotation in the activation dtype.
             nq = apply_rotary(nq, pos.source_segment, low_precision=True)
             nk = apply_rotary(nk, pos.source_segment, low_precision=True)
+            nv = nv.contiguous()
         else:
             nk, nv = source_kv
 

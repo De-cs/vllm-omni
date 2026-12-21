@@ -198,47 +198,6 @@ def _fused_multiply_add(left: Tensor, right: Tensor, addend: Tensor) -> Tensor:
     return total + (product_error + sum_error)
 
 
-def fused_norm_rope(
-    qkv: Tensor,
-    q_weight: Tensor | None,
-    k_weight: Tensor | None,
-    cosine: Tensor,
-    sine: Tensor,
-    widths: tuple[int, ...],
-    *,
-    pro: bool,
-    raw: bool,
-    refiner: bool = False,
-) -> tuple[Tensor, Tensor, Tensor, Tensor | None] | None:
-    """Try packed BF16 QKV on 950. Return None for the ordinary path."""
-    if (
-        os.environ.get("VLLM_OMNI_VIDU_S3_CANNBOT_NORM_ROPE") != "1"
-        or not is_a5(qkv.device)
-        or qkv.ndim != 4
-        or not qkv.numel()
-        or qkv.shape[2:] != (3, 128)
-        or qkv.shape[1] > 32
-        or widths not in ((32, 48, 48), (32,))
-        or q_weight is None
-        or k_weight is None
-        or q_weight.shape != (128,)
-        or k_weight.shape != (128,)
-        or cosine.shape != (qkv.shape[0], sum(widths) // 2)
-        or sine.shape != cosine.shape
-        or any(t.dtype != torch.bfloat16 for t in (qkv, q_weight, k_weight))
-        or cosine.dtype != torch.float32
-        or sine.dtype != torch.float32
-        or (not refiner and not qkv.is_contiguous())
-        or any(t.device != qkv.device or not t.is_contiguous() for t in (q_weight, k_weight, cosine, sine))
-        or (torch.is_grad_enabled() and any(t.requires_grad for t in (qkv, q_weight, k_weight, cosine, sine)))
-    ):
-        return None
-
-    from .vidu_s3_norm_rope import norm_rope
-
-    return norm_rope(qkv.contiguous(), q_weight, k_weight, cosine, sine, pro=pro, raw=raw, refiner=refiner)
-
-
 def apply_grouped_rotary(
     x: Tensor,
     cosine: Tensor,
