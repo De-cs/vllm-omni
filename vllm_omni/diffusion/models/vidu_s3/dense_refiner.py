@@ -408,6 +408,57 @@ def refiner_affine(x, scale, residual=None, *, selector=None):
     return delta if residual is None else residual + delta
 
 
+def _refiner_eagle_v2(device: torch.device):
+    """Only the Refiner overload matches the FP32 rsqrt rounding used here."""
+    if device.type != "npu":
+        return None
+    from vllm_omni.platforms.npu import is_a5
+
+    if not is_a5(device):
+        return None
+    try:
+        import mindiesd.layers._custom_ops  # noqa: F401  # Register the native operators.
+    except ImportError:
+        return None
+    packet = getattr(torch.ops.mindiesd, "eagle_split_norm_rope_concat_v2", None)
+    return getattr(packet, "s3_refiner", None)
+
+
+def _refiner_qkv(qkv: Tensor, q_norm: RMSNorm, k_norm: RMSNorm, phases: RotaryPhases) -> tuple[Tensor, Tensor, Tensor]:
+    """Consume [B,H,T,3,D] and keep Q/K in FP32 through the final rotation."""
+    batch, heads, tokens, components, dim = qkv.shape
+    cos, sin, widths = phases
+    qw, kw = q_norm.weight, k_norm.weight
+    if (
+        qkv.device.type == "npu"
+        and batch == 1
+        and 0 < heads <= 128
+        and tokens > 0
+        and components == 3
+        and dim == 128
+        and qkv.dtype == torch.bfloat16
+        and qkv.numel() <= 2**31 - 1
+        and widths in ((32, 48, 48), (32,))
+        and cos.shape == sin.shape == (tokens, sum(widths) // 2)
+        and cos.dtype == sin.dtype == torch.float32
+        and qw is not None
+        and kw is not None
+        and qw.dtype == kw.dtype == qkv.dtype
+        and qw.shape == kw.shape == (dim,)
+        and qkv.device == cos.device == sin.device == qw.device == kw.device
+    ):
+        op = _refiner_eagle_v2(qkv.device)
+        if op is not None:
+            # Undo the BHT3D view. Video after all-to-all is already contiguous TH3D.
+            packed = qkv.squeeze(0).transpose(0, 1).contiguous()
+            return op(packed, qw.contiguous(), kw.contiguous(), cos.contiguous(), sin.contiguous(), list(widths))
+
+    q, k, v = qkv.unbind(-2)
+    q = apply_rotary(q, phases, norm_weight=qw, apply_norm=True, intermediate_cast=False, output_dtype=q.dtype)
+    k = apply_rotary(k, phases, norm_weight=kw, apply_norm=True, intermediate_cast=False, output_dtype=k.dtype)
+    return q, k, v
+
+
 class RefinerAttention(nn.Module):
     def __init__(
         self,
@@ -469,45 +520,12 @@ class RefinerAttention(nn.Module):
     def forward(self, video: Tensor, audio: Tensor | None, video_rope, audio_rope):
         video_counts = sequence_counts(video_rope.cos.shape[0], self.cp_group)
         qkv = self.project_qkv(video, self.x_qkv, video_counts)
-        q, k, v = qkv.permute(2, 1, 0, 3, 4).unbind(-2)
-        # Refiner keeps Q/K normalization and rotation in FP32 until this cast.
-        q = apply_rotary(
-            q,
-            video_rope,
-            norm_weight=self.q_layernorm.weight,
-            apply_norm=True,
-            intermediate_cast=False,
-            output_dtype=q.dtype,
-        )
-        k = apply_rotary(
-            k,
-            video_rope,
-            norm_weight=self.k_layernorm.weight,
-            apply_norm=True,
-            intermediate_cast=False,
-            output_dtype=k.dtype,
-        )
+        q, k, v = _refiner_qkv(qkv.permute(2, 1, 0, 3, 4), self.q_layernorm, self.k_layernorm, video_rope)
         if audio is not None:
             band = slice(self.head_start, self.head_start + self.local_heads)
             aqkv = self.a_qkv(audio).unflatten(-1, (self.heads, 3, self.head_dim))[:, :, band]
-            aq, ak, av = aqkv.transpose(1, 2).unbind(-2)
             audio_tokens = audio.size(1)
-            aq = apply_rotary(
-                aq,
-                audio_rope,
-                norm_weight=self.a_q_layernorm.weight,
-                apply_norm=True,
-                intermediate_cast=False,
-                output_dtype=aq.dtype,
-            )
-            ak = apply_rotary(
-                ak,
-                audio_rope,
-                norm_weight=self.a_k_layernorm.weight,
-                apply_norm=True,
-                intermediate_cast=False,
-                output_dtype=ak.dtype,
-            )
+            aq, ak, av = _refiner_qkv(aqkv.transpose(1, 2), self.a_q_layernorm, self.a_k_layernorm, audio_rope)
             q, k, v = (
                 torch.cat((q, aq), dim=2),
                 torch.cat((k, ak), dim=2),

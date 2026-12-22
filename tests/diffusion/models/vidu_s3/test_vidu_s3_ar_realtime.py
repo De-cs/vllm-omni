@@ -3,6 +3,7 @@
 
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 import torch
@@ -201,6 +202,72 @@ def test_vidu_paged_avatar_keeps_sink_and_exact_audio_spans():
     assert not pool._adapters
 
 
+@pytest.mark.parametrize("segments", [0, 1, 7])
+@torch.inference_mode()
+def test_pro_avatar_concatenates_history_values_once_per_attention(segments, monkeypatch):
+    from torch import nn
+
+    from vllm_omni.diffusion.models.vidu_s3 import moe_backbone as moe
+    from vllm_omni.diffusion.models.vidu_s3.kernels import rope
+
+    # Use CPU projections and identity phases to isolate the two attention inputs.
+    monkeypatch.setattr(moe, "W4A8Linear", nn.Linear)
+    monkeypatch.setattr(rope, "apply_rotary", lambda x, _phases, **_kwargs: x)
+    attention = moe.MoEAttention(32, 2, 4, avatar=True, last=True)
+    inputs = []
+
+    def capture(q, k, v):
+        inputs.append(v)
+        return q
+
+    monkeypatch.setattr(attention, "attend", capture)
+
+    def phases(n, widths):
+        shape = (n, sum(widths) // 2)
+        return rope.RotaryPhases(torch.ones(shape), torch.zeros(shape), widths)
+
+    def values(n, tag):
+        return torch.full((n, 2, 16), tag, dtype=torch.bfloat16)
+
+    history = []
+    for i in range(segments):
+        nv, na = (1, HEAD_AUDIO) if i == 0 else (BODY_FRAMES, BODY_AUDIO)
+        # Each page contains video followed by audio. Attention groups spans by modality.
+        vv, av = torch.cat((values(nv, i + 1), values(na, i + 11))).split((nv, na))
+        history.append((-vv, vv, -av, av))
+    pos = moe.AvatarPositions(
+        phases(3, (4, 6, 6)),
+        phases(2, (4,)),
+        phases(sum(len(row[0]) for row in history), (4, 6, 6)),
+        phases(sum(len(row[2]) for row in history), (4,)),
+        None,
+        torch.empty(0, dtype=torch.long),
+        (),
+        1,
+    )
+    ref, caption = values(2, 23), values(1, 25)
+    with patch.object(torch, "cat", wraps=torch.cat) as cat:
+        *_, current = attention.avatar(
+            torch.ones(3, 32, dtype=torch.bfloat16),
+            torch.ones(2, 32, dtype=torch.bfloat16),
+            None,
+            None,
+            pos,
+            history,
+            caption_kv=(-caption, caption),
+            reference_kv=(-ref, ref),
+        )
+    # Four final K/V concatenations, plus two history K concatenations for nonempty history.
+    assert cat.call_count == 4 + 2 * bool(history)
+    _, v, _, av = current
+    hv = [torch.cat([row[1] for row in history])] if history else []
+    ha = [torch.cat([row[3] for row in history])] if history else []
+    expected = (torch.cat([*hv, *ha, ref, v, av, caption]), torch.cat([*ha, av, caption]))
+    for actual, baseline in zip(inputs, expected, strict=True):
+        assert actual.is_contiguous()
+        assert torch.equal(actual.view(torch.uint8), baseline[None].view(torch.uint8))
+
+
 @pytest.mark.parametrize("task", ["avatar", "editing"])
 def test_vidu_moe_backbone_paged_kv_history_and_eviction(task, monkeypatch):
     from torch import nn
@@ -211,8 +278,10 @@ def test_vidu_moe_backbone_paged_kv_history_and_eviction(task, monkeypatch):
     from vllm_omni.diffusion.models.vidu_s3.utils import ViduS3AvatarBackboneRequest, ViduS3EditingBackboneRequest
     from vllm_omni.experimental.ar_diffusion.capability import ARDiffusionSegmentedKVSpec
 
-    monkeypatch.setattr(moe_mod, "video_rotary", lambda *_a, **_kw: None)
-    monkeypatch.setattr(moe_mod, "temporal_rotary", lambda *_a, **_kw: None)
+    video_rotary = Mock(side_effect=lambda *_a, **_kw: object())
+    temporal_rotary = Mock(side_effect=lambda *_a, **_kw: object())
+    monkeypatch.setattr(moe_mod, "video_rotary", video_rotary)
+    monkeypatch.setattr(moe_mod, "temporal_rotary", temporal_rotary)
 
     hidden, heads, head_dim = 32, 2, 16
     channels, text_dim, dac_ch, speech_ch = 4, 4, 2, 2
@@ -222,11 +291,15 @@ def test_vidu_moe_backbone_paged_kv_history_and_eviction(task, monkeypatch):
             super().__init__()
             self.layer_index = layer_index
             self.seen_history_ids: list[list[int]] = []
+            self.positions = []
 
         def forward(self, operation, *args, **kwargs):
             return operation(*args, **kwargs)
 
-        def avatar(self, x, audio, refs, caption, step, pos, history, **_kwargs):
+        def avatar(self, x, audio, refs, caption, step, pos, history, *, reference_pending, **_kwargs):
+            self.positions.append(pos)
+            if reference_pending is not None:
+                reference_pending.append((refs, refs))
             self.seen_history_ids.append([int(key[0, 0, 0]) for key, _, _, _ in history])
             tag = float(backbone.chunk_index + self.layer_index * 100)
             vk = torch.full((len(x), heads, head_dim), tag, dtype=torch.float32)
@@ -288,7 +361,12 @@ def test_vidu_moe_backbone_paged_kv_history_and_eviction(task, monkeypatch):
     if task == "avatar":
         audio_ref = torch.zeros(1, dac_ch, HEAD_AUDIO + 5 * BODY_AUDIO)
         speech_cond = torch.zeros(1, speech_ch, HEAD_AUDIO + 5 * BODY_AUDIO)
-        for index in range(5):
+        refs = (torch.zeros(1, channels, 1, 1, 1),)
+        for index in range(6):
+            video_rotary.reset_mock()
+            temporal_rotary.reset_mock()
+            positions = backbone.vidu_blocks[0].positions
+            positions.clear()
             req = ViduS3AvatarBackboneRequest(
                 resolution=(16, 16),
                 duration=2.5,
@@ -296,12 +374,30 @@ def test_vidu_moe_backbone_paged_kv_history_and_eviction(task, monkeypatch):
                 cond_video_latent=torch.zeros(1, channels, 1, 1, 1) if index == 0 else None,
                 audio_ref=audio_ref,
                 speech_cond=speech_cond,
+                references=refs if index else (),
+                cache_references=True,
                 mode="prefill" if index == 0 else "decode",
                 prompt=prompt if index == 0 else None,
             )
             out = backbone.infer(req, ar_kv=cache)
             assert out.shape == (1, channels, 1 if index == 0 else BODY_FRAMES, 1, 1)
-        assert backbone.vidu_blocks[0].seen_history_ids[-1] == [0, 1, 2, 3]
+            # The first body chunk has a final clean evaluation. Only its first evaluation builds reference KV.
+            evaluations = 1 if index == 0 else len(backbone.timesteps) - 1 + int(index == 1)
+            assert len(positions) == evaluations
+            assert video_rotary.call_count == 2 + (index == 1)
+            assert temporal_rotary.call_count == 2
+            retained = min(index - 1, 3)
+            past_frames = 1 + BODY_FRAMES * retained if index else 0
+            past_audio = HEAD_AUDIO + BODY_AUDIO * retained if index else 0
+            assert video_rotary.call_args_list[0].args[1] == past_frames
+            assert video_rotary.call_args_list[1].args[:2] == (((past_frames, 1, 1),), 0)
+            assert temporal_rotary.call_args_list[0].args[:2] == (past_audio, BODY_AUDIO if index else HEAD_AUDIO)
+            assert temporal_rotary.call_args_list[1].args[:2] == (0, past_audio)
+            assert positions[0].reference_sizes == ((1,) if index == 1 else ())
+            assert all(p.references is None and not p.reference_sizes for p in positions[1:])
+            assert all(p[:4] == positions[0][:4] for p in positions)
+        # The head and the first body chunk form the four-frame sink.
+        assert backbone.vidu_blocks[0].seen_history_ids[-1] == [0, 1, 3, 4]
         assert len(cache.handles) == 4
         assert [handle.num_tokens for handle in cache.handles] == [1 + HEAD_AUDIO] + [BODY_FRAMES + BODY_AUDIO] * 3
     else:

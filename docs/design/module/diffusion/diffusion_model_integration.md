@@ -162,6 +162,20 @@ cached thought tokens or receiving incomplete image/CFG coverage is rejected
 before injection. Full recomputation can still drop thoughts. Standalone text
 requests and AR outputs without a completed CoT retain their template path.
 
+## Vidu-S3 QKV rotation on Ascend 950
+
+Vidu-S3 automatically selects MindIE-SD Eagle V2 for supported packed
+QKV inputs on Ascend 950. Pro requires a build whose BF16 gain mode
+matches the FP32 `torch.rsqrt` rounding used by the backbone. The original
+V2 kernel can produce different BF16 values. Both builds expose the same
+operator name, so validate the installed build with
+`test_vidu_pro_eagle_v2_matches_reference` before deployment.
+
+The Refiner uses only the `s3_refiner` overload, which keeps Q and K in
+FP32 until the final rotation. Missing operators, unsupported devices
+and unsupported layouts use the existing PyTorch paths. The Pro and
+Refiner dispatchers do not require configuration.
+
 ## Shared RMSNorm residual precision on NPU
 
 The shared `RMSNorm.forward_npu` uses `torch_npu.npu_add_rms_norm` when `x`
