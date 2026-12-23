@@ -1275,7 +1275,7 @@ class MoEAttention(nn.Module):
         save_kv: bool = True,
     ):
         counts = sequence_counts(pos.video.cos.shape[0], self.tp_group)
-        k_cache_mode = "normalized_k" if (save_kv and not cache_sink) else "none"
+        normalize_k_separately = video.device.type == "cuda" or (save_kv and not cache_sink)
         q, k, v, normalized_k = fused_qkv_split_pro_rmsnorm_grouped_rope(
             self.x_qkv(gather_sequence(video, counts, self.tp_group)),
             self.q_layernorm.weight,
@@ -1286,7 +1286,7 @@ class MoEAttention(nn.Module):
             head_dim=self.head_dim,
             widths=pos.video.widths,
             arith_mode="fma_fp32",
-            k_cache_mode=k_cache_mode,
+            k_cache_mode="normalized_k" if normalize_k_separately else "none",
         )
         if source is not None:
             sq, sk, sv, _ = fused_qkv_split_pro_rmsnorm_grouped_rope(

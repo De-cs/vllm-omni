@@ -177,6 +177,8 @@ and normalized rolling keys. An independent optional MindIE-SD entry point,
 Avatar layer's reference keys. Editing skips normalization for rolling keys.
 When the entry point is unavailable or the input layout is unsupported,
 the backbone applies the same operations through the existing rotary path.
+On CUDA and ROCm, Editing continues to normalize the target key in PyTorch
+before applying rotary embeddings, even when the step discards that key.
 
 ## Shared RMSNorm residual precision on NPU
 
