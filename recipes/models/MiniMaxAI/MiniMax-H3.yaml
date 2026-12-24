@@ -4,7 +4,7 @@ meta:
   provider: "MiniMax"
   description: "Open-weight general-purpose multimodal generation model — jointly generates 24 FPS video with native stereo audio from text, image, video, and audio references, served via vLLM-Omni"
   date_added: 2026-08-02
-  date_updated: 2026-10-21
+  date_updated: 2026-12-19
   tasks:
     - omni
   performance_headline: "FastH3 VSA generates 15 s of 1344×768 video with synchronized stereo audio in 10.8 s server-side on 8×B300"
@@ -12,6 +12,11 @@ meta:
   related_recipes:
     - Wan-AI/Wan2.2-T2V-A14B-Diffusers
     - nvidia/Cosmos3-Super-Image2Video
+  default_variant:
+    ascend_910b: default
+    ascend_910c: default
+    ascend_950pr_8x: w8a8f8_sparse
+    ascend_950dt: w8a8f8_sparse
   hardware:
     gb200: verified
     b300: verified
@@ -23,7 +28,10 @@ meta:
     mi300x: verified
     mi325x: verified
     mi355x: verified
-    ascend_950pr: verified
+    ascend_950pr_8x: supported
+    ascend_950dt: supported
+    ascend_910b: supported
+    ascend_910c: supported
 
 model:
   model_id: "MiniMaxAI/MiniMax-H3"
@@ -76,8 +84,10 @@ model:
 
 omni:
   port: 8000
+  variant_label: "Inference Mode"
+  variant_hint: "Choose a mode supported by the selected hardware. Restart the server after changing it. GB values estimate checkpoint loading, not peak memory per device."
   task_label: "Request Mode"
-  task_hint: "Select a ready-to-run MiniMax-H3 request preset. High-memory hardware keeps both DiTs loaded; memory-constrained hardware automatically starts the matching FL2VA-only or Ref2VA-only service."
+  task_hint: "Choose a request example. On Ascend, text and frames use FL2VA and mixed references use Ref2VA. Restart the server when --task-type changes."
   # The modular pipeline serves the checkpoint root and shares the encoder and
   # VAEs across FL2VA/Ref2VA. Memory-constrained hardware overrides select one
   # DiT with --task-type while retaining the same root model path.
@@ -86,7 +96,6 @@ omni:
       key: t2va
       label: "T2VA - Text"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "Text prompt to joint video and synchronized audio through the FL2VA DiT."
       benchmark: |
@@ -105,6 +114,18 @@ omni:
           --random-request-config '[{"width":1344,"height":768,"prompt":"Cinematic drone shot pushing through misty mountain ridges at sunrise, golden light catching the clouds, slow and smooth.","num_inference_steps":8,"num_frames":209,"fps":24,"weight":1}]' \
           --extra-body '{"flow_shift":12.0,"extra_params":"{\"task\":\"t2va\",\"duration\":8.7,\"aspect_ratio\":\"16:9\",\"audio_flow_shift\":3.0}"}'
       hardware_overrides:
+        # Full two-DiT estimate applies only to these GPUs, not single-partition NPUs.
+        <<: &full_gpu_memory
+          h100: &full_gpu { vram_minimum_gb: 202 }
+          h200: *full_gpu
+          b200: *full_gpu
+          gb200: *full_gpu
+          b300: *full_gpu
+          gb300: *full_gpu
+          mi300x: *full_gpu
+          mi325x: *full_gpu
+          mi350x: *full_gpu
+          mi355x: *full_gpu
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "fl2va"]
@@ -144,21 +165,11 @@ omni:
               -F 'seed=1101' \
               -F 'extra_params={"task":"t2va","duration":5.0,"audio_flow_shift":3.0}' \
               -o t2va.mp4
-        ascend_950pr:
-          vram_minimum_gb: 128
+        ascend_950pr_8x: &ascend_fl2va
           extra_args: ["--task-type", "fl2va"]
-          curl: |
-            curl -sS -X POST http://localhost:8000/v1/videos/sync \
-              -F 'prompt=In a snowy blue-purple forest, Ori carefully walks past a sleeping giant; footsteps crunch in the snow while the creature breathes and softly snorts.' \
-              -F 'width=1024' \
-              -F 'height=576' \
-              -F 'aspect_ratio=16:9' \
-              -F 'fps=24' \
-              -F 'num_inference_steps=60' \
-              -F 'flow_shift=12' \
-              -F 'seed=1101' \
-              -F 'extra_params={"task":"t2va","duration":5.0,"audio_flow_shift":3.0}' \
-              -o t2va.mp4
+        ascend_950dt: *ascend_fl2va
+        ascend_910b: *ascend_fl2va
+        ascend_910c: *ascend_fl2va
       curl: |
         curl -sS -X POST http://localhost:8000/v1/videos/sync \
           -F 'prompt=In a snowy blue-purple forest, Ori carefully walks past a sleeping giant; footsteps crunch in the snow while the creature breathes and softly snorts.' \
@@ -176,7 +187,6 @@ omni:
       key: fl2va_first
       label: "FL2VA - First Frame"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "First frame and prompt to video and audio. Omitting width and height keeps the input aspect ratio at a 768 px short edge."
       benchmark: &minimax_h3_fl2va_benchmark |
@@ -196,6 +206,7 @@ omni:
           --random-request-config '[{"width":1344,"height":768,"prompt":"Continue the scene: the camera slowly pushes in on the subject as the background city lights drift and blur, with the actor singing softly and emotionally.","num_inference_steps":8,"num_frames":209,"fps":24,"weight":1}]' \
           --extra-body '{"flow_shift":12.0,"extra_params":"{\"task\":\"fl2va\",\"duration\":8.7,\"audio_flow_shift\":3.0}"}'
       hardware_overrides:
+        <<: *full_gpu_memory
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "fl2va"]
@@ -239,6 +250,10 @@ omni:
               -F 'extra_params={"task":"fl2va","duration":5.0,"audio_flow_shift":3.0}' \
               -F "input_reference=@${FIRST_FRAME};type=image/png" \
               -o fl2va_first.mp4
+        ascend_950pr_8x: *ascend_fl2va
+        ascend_950dt: *ascend_fl2va
+        ascend_910b: *ascend_fl2va
+        ascend_910c: *ascend_fl2va
       curl: |
         export FIRST_FRAME=/path/to/fl2va_first_frame.png
 
@@ -256,11 +271,11 @@ omni:
       key: fl2va_first_last
       label: "FL2VA - First + Last"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "Ordered first and last keyframes plus prompt to video and audio through the FL2VA DiT."
       benchmark: *minimax_h3_fl2va_benchmark
       hardware_overrides:
+        <<: *full_gpu_memory
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "fl2va"]
@@ -308,6 +323,10 @@ omni:
               -F "input_references=@${FIRST_FRAME};type=image/png" \
               -F "input_references=@${LAST_FRAME};type=image/png" \
               -o fl2va_first_last.mp4
+        ascend_950pr_8x: *ascend_fl2va
+        ascend_950dt: *ascend_fl2va
+        ascend_910b: *ascend_fl2va
+        ascend_910c: *ascend_fl2va
       curl: |
         export FIRST_FRAME=/path/to/fl2va_first_frame.png
         export LAST_FRAME=/path/to/fl2va_last_frame.png
@@ -327,7 +346,6 @@ omni:
       key: ref_image
       label: "Ref2VA - Image"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "Reference image and prompt to video and audio through the Ref2VA DiT."
       benchmark: &minimax_h3_ref2va_image_benchmark |
@@ -347,6 +365,7 @@ omni:
           --random-request-config '[{"width":1344,"height":768,"prompt":"A white cat sits on a beige couch and slowly looks toward the camera as quiet room ambience continues.","num_inference_steps":8,"num_frames":209,"fps":24,"weight":1}]' \
           --extra-body '{"flow_shift":12.0,"extra_params":"{\"task\":\"ref2va\",\"duration\":8.7,\"audio_flow_shift\":3.0}"}'
       hardware_overrides:
+        <<: *full_gpu_memory
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "ref2va"]
@@ -390,6 +409,11 @@ omni:
               -F 'extra_params={"task":"ref2va","duration":5.0,"audio_flow_shift":3.0}' \
               -F "input_reference=@${REF_IMAGE};type=image/png" \
               -o ref2va_image.mp4
+        ascend_950pr_8x: &ascend_ref2va
+          extra_args: ["--task-type", "ref2va"]
+        ascend_950dt: *ascend_ref2va
+        ascend_910b: *ascend_ref2va
+        ascend_910c: *ascend_ref2va
       curl: |
         export REF_IMAGE=/path/to/reference_assets/ref2va_image.png
 
@@ -409,7 +433,6 @@ omni:
       key: ref_image_audio
       label: "Ref2VA - Image + Audio"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "Reference image and separate audio plus prompt to video and audio through the Ref2VA DiT."
       benchmark: |
@@ -430,6 +453,7 @@ omni:
           --random-request-config '[{"width":1344,"height":768,"prompt":"A white cat with black mustache and eyebrow markings sits on a beige couch, lip-syncing precisely to the complete reference audio.","num_inference_steps":8,"num_frames":209,"fps":24,"weight":1}]' \
           --extra-body '{"flow_shift":12.0,"audio_reference":"{\"audio_url\":\"http://localhost:8092/ref2va_audio.mp3\"}","extra_params":"{\"task\":\"ref2va\",\"duration\":8.7,\"audio_flow_shift\":3.0}"}'
       hardware_overrides:
+        <<: *full_gpu_memory
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "ref2va"]
@@ -481,6 +505,10 @@ omni:
               -F "input_reference=@${REF_IMAGE};type=image/png" \
               -F "audio_reference={\"audio_url\":\"${AUDIO_URL}\"}" \
               -o ref2va_image_audio.mp4
+        ascend_950pr_8x: *ascend_ref2va
+        ascend_950dt: *ascend_ref2va
+        ascend_910b: *ascend_ref2va
+        ascend_910c: *ascend_ref2va
       curl: |
         # audio_reference takes an HTTP(S) or data: URL. Serve local assets first:
         # python -m http.server 8092 --bind 127.0.0.1 --directory /path/to/reference_assets
@@ -504,7 +532,6 @@ omni:
       key: ref_video_mixed
       label: "Ref2VA - Video / Mixed"
       model_id: "/path/to/MiniMax-H3"
-      vram_minimum_gb: 202
       endpoint: "/v1/videos/sync"
       description: "One or more ordered video or mixed media references plus prompt to video and audio through the Ref2VA DiT."
       benchmark: |
@@ -523,6 +550,7 @@ omni:
           --random-request-config '[{"width":1344,"height":768,"prompt":"Restyle the reference footage into a cinematic night scene with neon reflections, keeping the same camera motion and subject.","num_inference_steps":8,"num_frames":209,"fps":24,"weight":1}]' \
           --extra-body '{"flow_shift":12.0,"extra_params":"{\"task\":\"ref2va\",\"duration\":8.7,\"aspect_ratio\":\"16:9\",\"audio_flow_shift\":3.0}"}'
       hardware_overrides:
+        <<: *full_gpu_memory
         rtx_pro_5000_4x:
           vram_minimum_gb: 288
           extra_args: ["--task-type", "ref2va"]
@@ -570,6 +598,10 @@ omni:
               -F "input_references=@${SUBJECT_VIDEO};type=video/mp4" \
               -F "input_references=@${BACKGROUND_VIDEO};type=video/quicktime" \
               -o ref2va_video_mixed.mp4
+        ascend_950pr_8x: *ascend_ref2va
+        ascend_950dt: *ascend_ref2va
+        ascend_910b: *ascend_ref2va
+        ascend_910c: *ascend_ref2va
       curl: |
         export SUBJECT_VIDEO=/path/to/green_screen_subject.mp4
         export BACKGROUND_VIDEO=/path/to/fairytale_background.mov
@@ -593,17 +625,10 @@ dependencies:
   - note: "Gated checkpoint — request access on the model card, then download it locally. Serve the root directory: both DiTs remain in subdirectories while the modular service shares the encoder and VAEs."
     command: "hf download MiniMaxAI/MiniMax-H3 --local-dir /path/to/MiniMax-H3"
     install_modes: [pip, docker]
-  - note: "Ascend pip path: build vLLM v0.26.0 with the NPU target and vLLM Ascend from the matching release branch. This replaces the CUDA wheel shown in the pip tab above."
-    command: |
-      git clone --depth 1 --branch v0.26.0 https://github.com/vllm-project/vllm.git
-      cd vllm && VLLM_TARGET_DEVICE=empty pip install -e . && cd ..
-      git clone --depth 1 --branch releases/v0.26.0rc https://github.com/vllm-project/vllm-ascend.git
-      cd vllm-ascend && git submodule update --init --recursive && pip install -e . && cd ..
-    install_modes: [pip]
-    brand: Huawei
   - note: "pip path only: install current vLLM-Omni main for the modular MiniMax-H3 pipeline."
     command: "git clone --depth 1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni && cd /path/to/vllm-omni && uv pip install -e ."
     install_modes: [pip]
+    brand: [NVIDIA, AMD]
   - note: "Optional FastH3 adapters: download the Dense / Data-Free baseline and the recommended VSA / Data-Free artifact under the already-mounted H3 root. FastH3 preview v1 serves T2VA only and is fused at startup."
     command: |
       hf download FastVideo/FastVideo-FastH3-4-step-Preview-v1-LoRA \
@@ -632,6 +657,7 @@ dependencies:
   - note: "Docker path only: clone current vLLM-Omni main to the path mounted by the generated command so it overrides the older package in the image."
     command: "git clone --depth 1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni"
     install_modes: [docker]
+    brand: [NVIDIA, AMD]
   - note: "pip path only: ffmpeg and ffprobe must be on PATH for reference-video preparation and MP4 video+audio muxing. The official Docker images already bundle them."
     command: "sudo apt-get install -y ffmpeg"
 
@@ -646,6 +672,7 @@ variants:
     description: "BF16 modular service — two 66.3 GB DiTs share the 51.5 GB Qwen3-VL encoder and ~10.6 GB VAEs. Use --task-type fl2va or ref2va on memory-constrained profiles to load one DiT."
     hardware_overrides:
       dgx_spark_gb10:
+        vram_minimum_gb: 128
         extra_args:
           - "--num-gpus"
           - "1"
@@ -664,30 +691,59 @@ variants:
           - "CUDNN_ATTN"
         extra_env:
           VLLM_OMNI_VIDEO_SYNC_TIMEOUT: "7200"
-      ascend_950pr:
-        docker_image: "quay.io/ascend/vllm-omni:minimax-h3"
+      huawei: &ascend_common
+        # All Ascend launches use eight logical devices. The A3 exposes two per card.
+        docker_serve_command: "vllm serve"
         extra_args:
           - "--num-gpus"
-          - "1"
-          - "--tensor-parallel-size"
-          - "1"
+          - "8"
           - "--usp"
-          - "1"
-          - "--ring"
-          - "1"
+          - "8"
           - "--text-encoder-tp-size"
-          - "1"
+          - "8"
           - "--vae-patch-parallel-size"
-          - "1"
-          - "--quantization"
-          - "int8"
-          - "--init-timeout"
-          - "14400"
-          - "--stage-init-timeout"
-          - "14400"
+          - "8"
+          - "--enable-diffusion-pipeline-profiler"
         extra_env:
-          VLLM_OMNI_VIDEO_SYNC_TIMEOUT: "14400"
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
+          VLLM_OMNI_VIDEO_SYNC_TIMEOUT: "7200"
+          VLLM_OMNI_DLO_DP_WAVE_TIMEOUT: "7200"
+          PYTHONDONTWRITEBYTECODE: "1"
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+          PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
+      ascend_950pr_8x: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.34.0-a5"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Start in the matching vLLM-Ascend v0.34.0 environment with CANN and torch_npu. Use the A2, A3 or A5 build for your host."
+            command: |
+              git clone --depth 1 --branch v0.34.0 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Download the H3 root first. Mount the eight allocated devices and match ASCEND_RT_VISIBLE_DEVICES to their IDs."
+        extra_args: &ascend_bf16
+          - "--dtype"
+          - "bfloat16"
+          - "--enable-distributed-layerwise-offload"
+          - "--diffusion-attention-backend"
+          - "FLASH_ATTN"
+      ascend_950dt: *ascend_a5
+      ascend_910b: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.34.0"
+        docker_shm_size: "64g"
+        install: *ascend_install
+        extra_args: *ascend_bf16
+        extra_env:
+          MINDIE_SD_FA_TYPE: "ascend_laser_attention"
+      ascend_910c: &ascend_a3
+        <<: *ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.34.0-a3"
       rtx_pro_5000_4x:
+        vram_minimum_gb: 288
         extra_args:
           - "--num-gpus"
           - "4"
@@ -704,6 +760,7 @@ variants:
           - "--diffusion-attention-backend"
           - "CUDNN_ATTN"
       rtx_pro_6000_2x:
+        vram_minimum_gb: 192
         extra_args:
           - "--num-gpus"
           - "2"
@@ -718,6 +775,7 @@ variants:
           - "--vae-patch-parallel-size"
           - "2"
       rtx_5090_2x:
+        vram_minimum_gb: 64
         extra_args:
           - "--num-gpus"
           - "2"
@@ -741,6 +799,7 @@ variants:
         extra_env:
           VLLM_OMNI_VIDEO_SYNC_TIMEOUT: "14400"
       rtx_4090_2x:
+        vram_minimum_gb: 48
         extra_args:
           - "--num-gpus"
           - "2"
@@ -763,7 +822,94 @@ variants:
           - "--enforce-eager"
         extra_env:
           VLLM_OMNI_VIDEO_SYNC_TIMEOUT: "14400"
-
+  # Ascend loads one BF16 partition, then quantizes the DiT online.
+  # Checkpoint sizing reference before offload or quantization, in GB:
+  # ceil((66.3 DiT + 51.5 encoder + 10.6 VAEs) * 1.2) = 155.
+  # Attention sparsity changes computation, not the source weights.
+  # Keep inference settings in the mode's hardware overrides. A new target
+  # opts in via supported_hardware and supplies its own launch settings.
+  w8a8:
+    precision: int8
+    label: "W8A8"
+    description: "Online INT8 DiT with dense BF16 FlashAttention and distributed layerwise offload."
+    vram_minimum_gb: 155
+    supported_hardware: [ascend_910b, ascend_910c]
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b:
+        <<: *ascend_a2
+        extra_args: &ascend_int8
+          - "--enable-distributed-layerwise-offload"
+          - "--diffusion-quantization-config"
+          - &int8_dit '{"transformer":{"method":"int8"}}'
+          - "--diffusion-attention-backend"
+          - "FLASH_ATTN"
+      ascend_910c:
+        <<: *ascend_a3
+        extra_args: *ascend_int8
+  w8a8_sparse:
+    precision: int8
+    label: "W8A8 + Sparse Atten"
+    description: "Online INT8 DiT with BF16 RainFusion attention. 80% block sparsity starts after 12 dense steps."
+    vram_minimum_gb: 155
+    supported_hardware: [ascend_910b, ascend_910c]
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b:
+        <<: *ascend_a2
+        extra_args: &ascend_int8_sparse
+          - "--enable-distributed-layerwise-offload"
+          - "--diffusion-quantization-config"
+          - *int8_dit
+          - "--diffusion-attention-config"
+          - '{"default":{"backend":"RAINFUSION_ATTN","block_sparse":{"sparsity":0.8,"start_step":12}}}'
+      ascend_910c:
+        <<: *ascend_a3
+        extra_args: *ascend_int8_sparse
+  w8a8f8:
+    precision: mxfp8
+    label: "W8A8F8"
+    description: "Online MXFP8 DiT with dense MXFP8 FlashAttention. The token refiner and first two DiT steps keep BF16 attention."
+    vram_minimum_gb: 155
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: &ascend_mxfp8_f8
+        <<: *ascend_a5
+        # H3 suffix padding and per-role quant.precision require #10193.
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        install:
+          <<: *ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 A5 environment with CANN, torch_npu and MindIE-SD support for MXFP8 quant_attention."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+        extra_args:
+          - "--diffusion-quantization-config"
+          - &mxfp8_dit '{"transformer":{"method":"mxfp8"}}'
+          - "--diffusion-attention-config"
+          - '{"default":{"backend":"FLASH_ATTN","quant":{"precision":"mxfp8"}},"per_role":{"minimax_h3.token_refiner":{"backend":"FLASH_ATTN"}}}'
+          - "--diffusion-kv-cache-skip-steps"
+          - "0,1"
+      ascend_950dt: *ascend_mxfp8_f8
+  w8a8f8_sparse:
+    precision: mxfp8
+    label: "W8A8F8 + Sparse Atten"
+    description: "Online MXFP8 DiT with mixed-precision RainFusion attention at 80% block sparsity. The first 8 and last 12 steps stay dense."
+    vram_minimum_gb: 155
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: &ascend_mxfp8_sparse
+        <<: *ascend_a5
+        extra_args:
+          - "--diffusion-quantization-config"
+          - *mxfp8_dit
+          - "--diffusion-attention-config"
+          - '{"default":{"backend":"RAINFUSION_ATTN","block_sparse":{"sparsity":0.8,"precision":"mix","start_step":8,"end_step":12}}}'
+      ascend_950dt: *ascend_mxfp8_sparse
 
 # Omni recipes are served through `vllm serve --omni`, which has its own
 # diffusion-parallelism flags (--usp / --ring / --vae-patch-parallel-size).
@@ -782,6 +928,57 @@ hardware_overrides:
       VLLM_ROCM_USE_AITER: "1"
 
 strategy_overrides: {}
+
+hardware_notes:
+  ascend_950pr_8x:
+    title: "A5 950PR · 8 NPUs"
+    body: &ascend_a5_note "W8A8F8 uses an MXFP8 DiT and dense MXFP8 attention. Sparse Atten uses the same DiT with 80% sparse, mixed-precision RainFusion. Select BF16 to switch to 910 or a GPU."
+    link: &ascend_switch { href: "#launch--ascend-npu", label: "Compare inference modes and memory estimates" }
+  ascend_950dt:
+    title: "A5 950DT · 8 NPUs"
+    body: *ascend_a5_note
+    link: *ascend_switch
+  ascend_910b:
+    title: "A2 910B · 8 cards"
+    body: "Both W8A8 modes use an INT8 DiT and BF16 attention. Sparse Atten enables 80% block sparsity with RainFusion. Select BF16 to switch to 950 or a GPU."
+    link: *ascend_switch
+  ascend_910c:
+    title: "A3 910C · 4 cards, 8 dies"
+    body: "Both W8A8 modes use an INT8 DiT and BF16 attention. Sparse Atten enables 80% block sparsity. For four cards, remove Docker mounts for /dev/davinci8 through /dev/davinci15. Select BF16 to switch to 950 or a GPU."
+    link: *ascend_switch
+
+troubleshooting:
+  - title: "Dense quantized attention is unavailable"
+    when:
+      hardware: [ascend_950pr_8x, ascend_950dt]
+      variants: [w8a8f8]
+    body: |
+      Use a vLLM-Omni build containing [#10193](https://github.com/vllm-project/vllm-omni/pull/10193).
+      Check that MindIE-SD provides MXFP8 `quant_attention` on your 950.
+      If the operator is unavailable, select BF16 and restart the server.
+  - title: "Bench finishes without using sparse attention"
+    when:
+      hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+      variants: [w8a8_sparse, w8a8f8_sparse]
+    body: |
+      The 8-step benchmark ends during dense warmup. Use the 50-step **cURL**
+      example to exercise sparse attention. For a performance comparison, set
+      `num_inference_steps` to 50 in both benchmark commands and keep the
+      request shape and concurrency fixed.
+  - title: "Docker cannot find /dev/davinci8 on a four-card A3 host"
+    when:
+      hardware: [ascend_910c]
+    body: |
+      The Docker template exposes all 16 device IDs. For four cards with eight
+      dies numbered 0 through 7, remove the numbered mounts for IDs 8 through
+      15. Keep the driver and management devices. Match the device allocation
+      to `ASCEND_RT_VISIBLE_DEVICES`.
+  - title: "The selected input needs a different DiT"
+    when:
+      hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+    body: |
+      Text and keyframe requests use `--task-type fl2va`. Reference inputs use
+      `--task-type ref2va`. Restart the server when you change the partition.
 
 guide: |
   ## Overview
@@ -872,6 +1069,9 @@ guide: |
   and MP4 muxing.
 
   ## Installation
+
+  For Ascend, follow the [NPU launch instructions](#launch--ascend-npu)
+  for the image, device count and task partition.
 
   ### Docker (recommended)
 
@@ -1597,59 +1797,144 @@ guide: |
   parallelism headroom, so wall-clock per request is far higher than the multi-GPU profiles
   above.
 
-  ## Launch — single Ascend 950PR NPU (INT8)
+  ## Launch — Ascend NPU
 
-  vLLM-Omni serves H3 on Ascend through the `vllm-ascend` platform plugin, on a
-  CPU-only aarch64 PyTorch build with `torch_npu` — no CUDA runtime is present.
-  One 950PR holds a single DiT partition, so this profile serves the `FL2VA`
-  directory and uses online INT8 in place of the sharding levers the multi-GPU
-  profiles rely on.
+  All five modes load the same BF16 checkpoint. Each device supports
+  BF16 and two 8-bit modes. Both 910 modes keep attention in BF16 and
+  quantize the DiT linear layers to INT8. Both 950 modes use MXFP8
+  linear layers. Sparse Atten enables 80% block sparsity with RainFusion.
 
-  Three Ascend-specific constraints come before the command:
+  | Platform | BF16 | 8-bit DiT, dense attention | 8-bit DiT, sparse attention |
+  |---|---|---|---|
+  | 910B (A2) | [BF16 (default)](?hardware=ascend_910b&variant=default) | [W8A8](?hardware=ascend_910b&variant=w8a8) | [W8A8 + Sparse Atten](?hardware=ascend_910b&variant=w8a8_sparse) |
+  | 910C (A3) | [BF16 (default)](?hardware=ascend_910c&variant=default) | [W8A8](?hardware=ascend_910c&variant=w8a8) | [W8A8 + Sparse Atten](?hardware=ascend_910c&variant=w8a8_sparse) |
+  | 950PR (A5) | [BF16](?hardware=ascend_950pr_8x&variant=default) | [W8A8F8](?hardware=ascend_950pr_8x&variant=w8a8f8) | [W8A8F8 + Sparse Atten (default)](?hardware=ascend_950pr_8x&variant=w8a8f8_sparse) |
+  | 950DT (A5) | [BF16](?hardware=ascend_950dt&variant=default) | [W8A8F8](?hardware=ascend_950dt&variant=w8a8f8) | [W8A8F8 + Sparse Atten (default)](?hardware=ascend_950dt&variant=w8a8f8_sparse) |
 
-  - **Attention backend.** `CUDNN_ATTN`, `FLASHINFER_ATTN`, `TRTLLM_ATTN`, and the
-  SageAttention backends are CUDA-only; selecting one on NPU fails with a
-  `NotImplementedError` out of `forward_npu`. The NPU platform default resolves
-  to `FLASH_ATTN` when MindIE-SD is installed and `TORCH_SDPA` otherwise, and
-  `FLASH_ATTN` is where H3's NPU memory work lives: a mask-free packed varlen
-  path that never materializes the quadratic padding mask, plus K/V prefix
-  slicing. Install MindIE-SD *before* passing
-  `--diffusion-attention-backend FLASH_ATTN` — the backend imports `mindiesd`
-  lazily and otherwise raises `ImportError` at the first denoise step. Once
-  installed the platform default picks it up on its own.
-  - **Shared memory.** Decoded video crosses the diffusion-worker process boundary
-  through POSIX shared memory — roughly 0.9 GiB for a 5 s 1024×576 clip. The
-  64 MiB Docker default is large enough for the control-plane queues, so the
-  server starts and the denoise loop reaches 100% before the write into
-  `/dev/shm` raises SIGBUS and kills the worker with `Bus error (core dumped)`.
-  Check `df -h /dev/shm` and start the container with `--shm-size=8g` or
-  `--ipc=host`. It cannot be changed on a running container, and an in-container
-  `mount -o remount` needs `CAP_SYS_ADMIN`.
-  - **No `--enforce-eager`.** It disables regional compilation and only slows the
-  steady state; the first request is a warmup either way. `--cfg-parallel-size`
-  must stay 1, as everywhere else in this recipe.
+  Each link opens a text request. Select BF16 before switching between
+  910 and 950 or moving to a GPU.
+  Use the explicit BF16 links to share that mode on A5.
+
+  **Memory estimates.** The shared BF16 entry retains the two-DiT GPU
+  estimate of 202 GB. The Ascend 8-bit entries use one source partition
+  before online quantization. The 66.3 GB DiT, 51.5 GB encoder and
+  10.6 GB VAEs total 128.4 GB. With the recipe sizing factor of 1.2,
+  this gives 155 GB rounded up. These figures do not measure peak HBM
+  on an individual device. Offload, parallelism, quantization, resolution
+  and video duration all affect the memory a request needs.
+
+  All configurations use **eight logical devices** (`--num-gpus 8`).
+  Allocate eight A2 cards, four A3 cards with eight dies, or eight A5 NPUs.
+  Restart the server after changing the DiT mode or task partition.
+
+  Serve the **checkpoint root**. The builder selects the `fl2va` partition
+  for text (`t2va`) or first and last frames (`fl2va`). For image, audio
+  or video references, restart with `--task-type ref2va` and send
+  `ref2va` in `extra_params.task`. The builder selects the partition when
+  you change Request Mode.
+
+  Follow the [NPU installation guide](https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/npu/).
+  Use `quay.io/ascend/vllm-omni:v0.34.0` for BF16, W8A8 and both
+  sparse modes. Append `-a3` for A3 or `-a5` for A5. Dense W8A8F8 on
+  A5 uses `v0.35.0rc1-a5` for H3 quantized attention.
+  Download the checkpoint before enabling offline mode.
+  Check the device IDs with `npu-smi info`, install MindIE-SD for the NPU
+  attention kernels and make FFmpeg and decord available for reference media.
+  Distributed layerwise offload (DLO) needs additional host RAM.
+
+  ### A5 MXFP8 and BF16
+
+  **W8A8F8.** Use online MXFP8 linear layers with dense MXFP8 attention.
+  The `FLASH_ATTN` backend uses per-role `quant.precision` from
+  [#10193](https://github.com/vllm-project/vllm-omni/pull/10193).
+  The token refiner and DiT steps 0 and 1 keep BF16 attention.
+  Leave `--diffusion-kv-cache-dtype` unset.
+
+  **W8A8F8 + Sparse Atten (default).** The DiT linear layers use MXFP8.
+  RainFusion uses INT8 Q/K and FP8 V during sparse steps (`precision=mix`).
+  The first 8 and last 12 steps stay dense. Use the 50-step cURL example
+  to reach the sparse window. The 8-step Bench stays dense.
+
+  This follows the eight-device Atlas 650 layout. For the Atlas 850
+  configuration in the MindIE-SD results, add
+  `--enable-distributed-layerwise-offload`. The 950PR results for T2VA
+  and Ref2VA do not establish sparse performance on 950DT or on
+  first/last-frame inputs.
+
+  **BF16.** Dense Flash Attention and distributed layerwise offload
+  (DLO) provide a quality reference with extra HBM headroom.
+
+  For a smaller four-NPU 950PR or 950DT allocation, use devices `0,1,2,3`
+  and set `--num-gpus`, `--usp`, `--text-encoder-tp-size` and
+  `--vae-patch-parallel-size` to `4` together. Keep `--ring 1`. The
+  [four-device guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-NPU-950PR.md)
+  covers HBM limits and the tested sparse settings.
+
+  ### A2 and A3 inference modes
+
+  On a four-card A3 host the available device files are normally
+  `/dev/davinci0` through `/dev/davinci7`. The 910C Docker template
+  lists all 16 devices on a full node. For eight allocated dies, replace
+  its numbered device flags with this Bash fragment and keep the management
+  devices and driver mounts.
 
   ```bash
-  ASCEND_RT_VISIBLE_DEVICES=0 \
-  VLLM_WORKER_MULTIPROC_METHOD=spawn \
-  VLLM_OMNI_VIDEO_SYNC_TIMEOUT=14400 \
-  vllm serve /path/to/MiniMax-H3/FL2VA \
-    --omni \
-    --host 0.0.0.0 \
-    --port 8000 \
-    --trust-remote-code \
-    --num-gpus 1 \
-    --tensor-parallel-size 1 \
-    --usp 1 \
-    --ring 1 \
-    --text-encoder-tp-size 1 \
-    --vae-patch-parallel-size 1 \
-    --vae-parallel-mode tile \
-    --vae-use-tiling \
-    --init-timeout 14400 \
-    --stage-init-timeout 14400 \
-    --quantization int8
+  --device=/dev/davinci{0..7}
   ```
+
+  **BF16 (default).** Both platforms use MindIE-SD laser attention,
+  USP8 and distributed layerwise offload on eight logical devices.
+
+  **W8A8.** Use online INT8 linear layers, DLO and dense BF16
+  FlashAttention. Only the DiT linear layers are quantized.
+
+  **W8A8 + Sparse Atten.** The DiT uses online INT8 quantization with
+  BF16 sparse attention. RainFusion starts after 12 dense steps.
+  Keep DLO and AllGather enabled.
+  Use the 50-step cURL example to exercise sparsity. The 8-step Bench
+  example stays dense. Validate first/last-frame inputs separately.
+
+  ### Eight 950PR NPUs across two UB domains
+
+  The [Atlas 150 runs](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-NPU-950PR.md#eight-card-configuration-on-a-split-domain-950pr-host)
+  used two groups of four 128 GB NPUs and `v0.33.0rc1-a5`. Automatic HCCL
+  socket allocation caused first-request timeouts across domains even after
+  a successful health check. Leave `HCCL_NPU_SOCKET_PORT_RANGE` unset.
+  For T2VA, use the following BF16 command inside that image.
+  For frame or reference inputs, replace the task and DiT layout as shown
+  in the table.
+
+  ```bash
+  export MODEL=/path/to/MiniMax-H3
+  export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+  export VLLM_WORKER_MULTIPROC_METHOD=spawn
+  export VLLM_OMNI_VIDEO_SYNC_TIMEOUT=14400
+  export VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=14400
+  export VLLM_OMNI_ASYNC_OUTPUT_TIMEOUT=14400
+  export VLLM_OMNI_INPUT_WAIT_TIMEOUT_S=14400
+  export VLLM_OMNI_DLO_DP_WAVE_TIMEOUT=14400
+  export HCCL_CONNECT_TIMEOUT=120
+  export PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+  export PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
+  unset HCCL_NPU_SOCKET_PORT_RANGE
+
+  vllm serve "${MODEL}" --omni --host 0.0.0.0 --port 8000 \
+    --trust-remote-code --task-type fl2va \
+    --num-gpus 8 --usp 8 --ring 1 --text-encoder-tp-size 8 \
+    --vae-parallel-mode tile --vae-use-tiling --vae-patch-parallel-size 8 \
+    --enable-diffusion-pipeline-profiler
+  ```
+
+  | Request | Partition | BF16 DiT layout | RainFusion + MXFP8, 50 steps |
+  |---|---|---|---|
+  | T2VA | `fl2va` | `--usp 8` | No 50-step result in this profile |
+  | FL2VA | `fl2va` | `--tensor-parallel-size 8 --usp 1` | Same TP8 layout |
+  | Ref2VA | `ref2va` | `--tensor-parallel-size 8 --usp 1` | `--usp 8` with DiT TP1 |
+
+  For the quantized rows, copy the quantization and attention flags from
+  the A5 W8A8F8 + Sparse Atten command.
+  Keep text-encoder TP and VAE patch parallelism at eight in every row.
+  Combining DiT TP8 and USP8 would require more than eight NPUs.
 
   ## Text-encoder tensor parallelism
 
@@ -1795,6 +2080,9 @@ guide: |
 
   ## References
 
+  - [MindIE-SD MiniMax-H3 commands and measurements](https://gitcode.com/Ascend/MindIE-SD/blob/dev/examples/minimax-h3/infer.md)
+  - [MiniMax-H3 on Ascend 950PR and 950DT](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-NPU-950PR.md)
+  - [MiniMax-H3 on Ascend A2 and A3](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-NPU.md)
   - [Model card](https://huggingface.co/MiniMaxAI/MiniMax-H3)
   - [Modular FL2VA/Ref2VA pipeline (vLLM-Omni #5720)](https://github.com/vllm-project/vllm-omni/pull/5720)
   - [vLLM-Omni Video API](https://docs.vllm.ai/projects/vllm-omni/en/latest/serving/videos_api/)
