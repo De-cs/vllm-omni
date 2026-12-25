@@ -1,0 +1,210 @@
+# yaml-language-server: $schema=https://recipes.vllm.ai/recipe.schema.json
+meta:
+  title: "HunyuanImage-3.0-Instruct"
+  slug: "hunyuanimage-3-0-instruct"
+  provider: "Tencent"
+  description: "Generate images from text with the standalone diffusion stage of HunyuanImage-3.0-Instruct on four Ascend devices."
+  date_added: 2026-01-26
+  date_updated: 2026-12-24
+  tasks: [omni]
+  default_hardware: ascend_910b
+  default_variant:
+    ascend_910b: default
+    ascend_910c: default
+    ascend_950pr_8x: default
+    ascend_950dt: default
+  hardware:
+    ascend_910b: supported
+    ascend_910c: supported
+    ascend_950pr_8x: supported
+    ascend_950dt: supported
+
+model:
+  model_id: "tencent/HunyuanImage-3.0-Instruct"
+  min_vllm_version: "0.34.0"
+  architecture: moe
+  parameter_count: "80B"
+  active_parameters: "13B"
+  context_length: 0
+  base_args: []
+  base_env: {}
+
+omni:
+  port: 8091
+  tasks:
+    - id: t2i
+      model_id: "/path/to/HunyuanImage-3.0-Instruct"
+      endpoint: "/v1/chat/completions"
+      description: "Send a text prompt to the DiT stage and decode the image URL in the first assistant message."
+      curl: |
+        set -o pipefail
+        curl -fsS http://localhost:8091/v1/chat/completions \
+          -H "Content-Type: application/json" \
+          -d '{
+            "messages": [
+              {"role": "user", "content": "A cinematic photo of a glass observatory on Mars at sunrise"}
+            ],
+            "extra_body": {
+              "height": 1024,
+              "width": 1024,
+              "num_inference_steps": 50,
+              "guidance_scale": 5.0,
+              "seed": 42
+            }
+          }' | jq -er '.choices[0].message.content[0].image_url.url' \
+             | cut -d',' -f2- \
+             | base64 -d > hunyuan_image3_output.png
+      benchmark: |
+        # Time one image after warm-up, including the response transfer.
+        curl -fsS http://127.0.0.1:8091/v1/chat/completions \
+          -H 'Content-Type: application/json' \
+          -d '{"messages":[{"role":"user","content":"A glass observatory on Mars at sunrise"}],"extra_body":{"height":1024,"width":1024,"num_inference_steps":50,"guidance_scale":5.0,"seed":42}}' \
+          -o /dev/null -w 'total=%{time_total}s\n'
+
+features: {}
+opt_in_features: []
+
+variants:
+  default:
+    precision: bf16
+    # 80B parameters × 2 bytes × 1.2, before denoising activations.
+    vram_minimum_gb: 192
+    description: "BF16 with four-way tensor and expert parallelism. The DiT runs eagerly on stage 0."
+    supported_hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+    hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--trust-remote-code"
+          - "--host"
+          - "127.0.0.1"
+          - "--deploy-config"
+          - "hunyuan_image3_dit.yaml"
+        extra_env:
+          VLLM_WORKER_MULTIPROC_METHOD: "spawn"
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3"
+          PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
+      ascend_910b: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Download the checkpoint before launch. Keep /dev/davinci0 through /dev/davinci3 and the shared driver devices. Match the visible IDs to your allocation."
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950pr_8x: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950dt: *ascend_a5
+  w8a8:
+    precision: int8
+    label: "W8A8 · INT8"
+    description: "Online INT8 for stage 0, including the MoE experts."
+    vram_minimum_gb: 192
+    supported_hardware: [ascend_910b, ascend_910c]
+    extra_args:
+      - "--stage-overrides"
+      - '{"0":{"quantization_config":{"method":"int8","quantize_experts":true}}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b: *ascend_a2
+      ascend_910c: *ascend_a3
+  w8a8_mxfp8:
+    precision: mxfp8
+    label: "W8A8 · MXFP8"
+    description: "Online MXFP8 for stage 0 on A5."
+    vram_minimum_gb: 192
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    extra_args:
+      - "--stage-overrides"
+      - '{"0":{"quantization_config":{"method":"mxfp8"}}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: *ascend_a5
+      ascend_950dt: *ascend_a5
+
+compatible_strategies: []
+hardware_overrides: {}
+strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b:
+    title: "A2 910B · 4 NPUs"
+    body: "The DiT uses devices 0–3. INT8 W8A8 also quantizes the MoE experts."
+    link: &ascend_guide { href: "#ascend-npu", label: "Prepare the DiT checkpoint and test one image" }
+  ascend_910c:
+    title: "A3 910C · 4 logical devices"
+    body: "Use four visible dies in one interconnect domain. Keep tensor parallelism at four with expert parallelism enabled."
+    link: *ascend_guide
+  ascend_950pr_8x:
+    title: "A5 950PR · 4 NPUs"
+    body: "Use four devices on the node. Select W8A8 for stage 0 MXFP8."
+    link: *ascend_guide
+  ascend_950dt:
+    title: "A5 950DT · 4 NPUs"
+    body: "Use four devices on the node. Select W8A8 for stage 0 MXFP8."
+    link: *ascend_guide
+
+troubleshooting:
+  - title: "The server returns text instead of an image"
+    when:
+      hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+    body: |
+      Check that the launch includes `--deploy-config hunyuan_image3_dit.yaml`.
+      Verify that stage 0 is a diffusion stage and send the request to
+      `/v1/chat/completions` on port 8091.
+
+guide: |
+  ## Prerequisites
+
+  Use a Linux host with four logical Ascend devices, matching CANN and
+  torch_npu builds and a vLLM-Omni installation that includes the DiT
+  deployment file. The client uses curl, jq and base64.
+
+  ## Ascend NPU
+
+  This recipe runs the image generator alone. The
+  [DiT deployment file](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/deploy/hunyuan_image3_dit.yaml)
+  enables TP 4 and expert parallelism on the same four devices. It uses one
+  sequence, eager execution and no CFG or sequence sharding. On larger
+  nodes, keep only the four assigned device mounts in the Docker command.
+
+  ### Prepare the weights
+
+  Download the [Instruct checkpoint](https://huggingface.co/tencent/HunyuanImage-3.0-Instruct)
+  to a local directory. Replace the example path in the download and the
+  launch command together. Review the model code before enabling
+  `--trust-remote-code`.
+
+  ```bash
+  hf download tencent/HunyuanImage-3.0-Instruct --local-dir /path/to/HunyuanImage-3.0-Instruct
+  ```
+
+  ### Compare generation modes
+
+  Start with BF16. Both W8A8 modes load the same checkpoint and apply a
+  stage 0 override. A2 and A3 use INT8 with expert quantization enabled.
+  A5 uses MXFP8. Reserve enough memory to load the original weights before
+  comparing steady-state usage.
+
+  Run the cURL example with `jq` and `base64` installed. The assistant's
+  first content item contains a data URL. Decode it to
+  `hunyuan_image3_output.png` and check that the result is 1024×1024.
+  Keep the prompt, seed and 50 denoising steps fixed across modes.
+
+  ## References
+
+  - [HunyuanImage serving guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Tencent/HunyuanImage-3.0-Instruct.md)
+  - [HunyuanImage releases](https://github.com/Tencent-Hunyuan/HunyuanImage-3.0)
+  - [HunyuanImage-3.0-Instruct model card](https://huggingface.co/tencent/HunyuanImage-3.0-Instruct)
+  - [Ascend installation instructions](https://github.com/vllm-project/vllm-omni/blob/main/docs/getting_started/installation/npu.md)

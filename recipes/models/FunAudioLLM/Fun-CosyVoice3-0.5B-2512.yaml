@@ -1,0 +1,242 @@
+# yaml-language-server: $schema=https://recipes.vllm.ai/recipe.schema.json
+meta:
+  title: "Fun-CosyVoice3-0.5B-2512"
+  slug: "fun-cosyvoice3-0-5b-2512"
+  provider: "FunAudioLLM"
+  description: "Synthesize speech from text and a reference clip with CosyVoice3. Stream PCM chunks or return a complete WAV file from one Ascend device."
+  date_added: 2025-12-15
+  date_updated: 2026-12-24
+  tasks: [omni]
+  default_hardware: ascend_950pr
+  default_variant:
+    ascend_910b3: default
+    ascend_910c: default
+    ascend_950pr: default
+  hardware:
+    ascend_910b3: supported
+    ascend_910c: supported
+    ascend_950pr: supported
+
+model:
+  model_id: "FunAudioLLM/Fun-CosyVoice3-0.5B-2512"
+  min_vllm_version: "0.34.0"
+  architecture: dense
+  parameter_count: "0.5B"
+  context_length: 0
+  base_args: []
+  base_env: {}
+
+omni:
+  port: 8091
+  task_label: "Output"
+  task_hint: "Both formats use the same server and reference clip. Only the request changes."
+  tasks:
+    - id: t2a
+      key: streaming_pcm
+      label: "Streaming PCM"
+      endpoint: "/v1/audio/speech"
+      model_id: "/path/to/Fun-CosyVoice3-0.5B-2512"
+      description: "Receive raw PCM chunks as speech is generated. Save them to output.pcm."
+      curl: |
+        REF_AUDIO=$(base64 -w 0 tests/assets/cosyvoice3/zero_shot_prompt.wav)
+
+        curl -fsS -N -X POST http://localhost:8091/v1/audio/speech \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer EMPTY" \
+          --data-binary @- \
+          --output output.pcm <<EOF
+        {
+          "model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+          "input": "The last train leaves the station at nine.",
+          "ref_audio": "data:audio/wav;base64,${REF_AUDIO}",
+          "ref_text": "希望你以后能够做的比我还好呦。",
+          "response_format": "pcm",
+          "stream": true,
+          "stream_format": "audio"
+        }
+        EOF
+      benchmark: |
+        # Measure the first byte and total wall time after warm-up.
+        REF_AUDIO=$(base64 -w 0 tests/assets/cosyvoice3/zero_shot_prompt.wav)
+
+        curl -fsS -N -X POST http://localhost:8091/v1/audio/speech \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer EMPTY" \
+          --data-binary @- \
+          -w 'first_byte=%{time_starttransfer}s total=%{time_total}s\n' \
+          --output /dev/null <<EOF
+        {
+          "model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+          "input": "The last train leaves the station at nine.",
+          "ref_audio": "data:audio/wav;base64,${REF_AUDIO}",
+          "ref_text": "希望你以后能够做的比我还好呦。",
+          "response_format": "pcm",
+          "stream": true,
+          "stream_format": "audio"
+        }
+        EOF
+    - id: t2a
+      key: wav
+      label: "WAV"
+      endpoint: "/v1/audio/speech"
+      model_id: "/path/to/Fun-CosyVoice3-0.5B-2512"
+      description: "Return the complete utterance in a WAV container and save it to output.wav."
+      curl: |
+        REF_AUDIO=$(base64 -w 0 tests/assets/cosyvoice3/zero_shot_prompt.wav)
+
+        curl -fsS -X POST http://localhost:8091/v1/audio/speech \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer EMPTY" \
+          --data-binary @- \
+          --output output.wav <<EOF
+        {
+          "model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+          "input": "The last train leaves the station at nine.",
+          "ref_audio": "data:audio/wav;base64,${REF_AUDIO}",
+          "ref_text": "希望你以后能够做的比我还好呦。",
+          "response_format": "wav"
+        }
+        EOF
+      benchmark: |
+        # Measure the first byte and total wall time after warm-up.
+        REF_AUDIO=$(base64 -w 0 tests/assets/cosyvoice3/zero_shot_prompt.wav)
+
+        curl -fsS -X POST http://localhost:8091/v1/audio/speech \
+          -H "Content-Type: application/json" \
+          -H "Authorization: Bearer EMPTY" \
+          --data-binary @- \
+          -w 'first_byte=%{time_starttransfer}s total=%{time_total}s\n' \
+          --output /dev/null <<EOF
+        {
+          "model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+          "input": "The last train leaves the station at nine.",
+          "ref_audio": "data:audio/wav;base64,${REF_AUDIO}",
+          "ref_text": "希望你以后能够做的比我还好呦。",
+          "response_format": "wav"
+        }
+        EOF
+
+features: {}
+opt_in_features: []
+
+variants:
+  default:
+    precision: bf16
+    # Weight-only estimate for the 0.5B talker. Allow extra space for the
+    # acoustic model, vocoder, caches and concurrent requests.
+    vram_minimum_gb: 2
+    description: "The talker passes speech tokens to the acoustic stage on the same device."
+    supported_hardware: [ascend_910b3, ascend_910c, ascend_950pr]
+    hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--served-model-name"
+          - "FunAudioLLM/Fun-CosyVoice3-0.5B-2512"
+          - "--trust-remote-code"
+          - "--host"
+          - "127.0.0.1"
+          - "--deploy-config"
+          - "cosyvoice3.yaml"
+        extra_env:
+          ASCEND_RT_VISIBLE_DEVICES: "0"
+      ascend_910b3: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Prepare the local model directory and tokenizer first. Mount the allocated NPU and the driver devices. Run the client from the vLLM-Omni checkout."
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950pr: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
+
+compatible_strategies: []
+hardware_overrides: {}
+strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b3:
+    title: "A2 910B3 · 1 NPU"
+    body: "Both stages use device 0. Try the WAV request first to check the reference audio and tokenizer."
+    link: &ascend_guide { href: "#ascend-npu", label: "Prepare the model and reference clip" }
+  ascend_910c:
+    title: "A3 910C · 1 logical device"
+    body: "Keep one visible device for both stages. Remove unused NPU mounts from the Docker command."
+    link: *ascend_guide
+  ascend_950pr:
+    title: "A5 950PR · 1 NPU"
+    body: "Use the two-stage deployment with async chunking. Switch between PCM and WAV without restarting."
+    link: *ascend_guide
+
+troubleshooting:
+  - title: "The checkpoint or tokenizer is missing"
+    when:
+      hardware: [ascend_910b3, ascend_910c, ascend_950pr]
+    body: |
+      Check that the model directory contains `config.json` and
+      `CosyVoice-BlankEN/`. A Docker bind mount must point to the same
+      populated directory that appears in the launch command.
+
+guide: |
+  ## Prerequisites
+
+  Use Linux with a matching Ascend driver, CANN and torch_npu build.
+  The client requires a vLLM-Omni checkout with the reference recording,
+  GNU base64 and curl. Both stages need memory in addition to the talker
+  weights.
+
+  ## Ascend NPU
+
+  The [CosyVoice3 deployment](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/deploy/cosyvoice3.yaml)
+  runs the talker and the speech decoder on device 0. Async chunking lets the
+  decoder start before the talker finishes. Select the output format in the
+  request. The weights and deployment stay the same.
+
+  ### Prepare the checkpoint
+
+  Download the full [model](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512),
+  including `CosyVoice-BlankEN/`. Replace the example path in both commands.
+  Review the checkpoint code before enabling `--trust-remote-code`.
+
+  ```bash
+  MODEL_DIR=/path/to/Fun-CosyVoice3-0.5B-2512
+  hf download FunAudioLLM/Fun-CosyVoice3-0.5B-2512 --local-dir "$MODEL_DIR"
+  if [ ! -f "$MODEL_DIR/config.json" ]; then
+    echo '{"model_type":"cosyvoice3","architectures":["CosyVoice3Model"]}' > "$MODEL_DIR/config.json"
+  fi
+  ```
+
+  ### Check the client
+
+  Run the cURL example from the root of the vLLM-Omni checkout on Linux.
+  It reads [the sample WAV](https://github.com/vllm-project/vllm-omni/blob/main/tests/assets/cosyvoice3/zero_shot_prompt.wav)
+  and sends a matching transcript to `/v1/audio/speech`. For your own
+  authorized recording, change the file and `ref_text` together.
+
+  | Output | Request | What to check |
+  | --- | --- | --- |
+  | Streaming PCM | `stream: true`, `stream_format: audio` | `output.pcm` starts receiving raw bytes before completion. |
+  | WAV | `response_format: wav` | `output.wav` contains the complete sentence and a WAV header. |
+
+  Use `file output.wav` to inspect the container. Raw PCM has no WAV header.
+  The timing example reports HTTP time to first byte and total request
+  duration. Playback buffering adds latency beyond these measurements.
+
+  ## References
+
+  - [CosyVoice3 on Ascend 950PR](https://github.com/vllm-project/vllm-omni/blob/main/recipes/FunAudioLLM/CosyVoice3-Ascend950PR.md)
+  - [Fun-CosyVoice3 release announcement](https://developer.aliyun.com/article/1693370)
+  - [Fun-CosyVoice3 model card](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512)
+  - [Ascend installation instructions](https://github.com/vllm-project/vllm-omni/blob/main/docs/getting_started/installation/npu.md)

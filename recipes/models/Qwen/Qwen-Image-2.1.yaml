@@ -4,7 +4,7 @@ meta:
   provider: "Qwen"
   description: "Unified text-to-image and image-conditioned generation. A 7.1B single-stream DiT with block-causal attention and an exact cross-step prefix KV cache, paired with a Qwen3-VL-8B text encoder and a 16x RGBA autoencoder."
   date_added: 2026-09-19
-  date_updated: 2026-09-19
+  date_updated: 2026-12-24
   tasks:
     - omni
   performance_headline: "One 7.1B DiT serves both text-to-image and editing; the prefix KV cache turns the text and reference-image portion of the sequence into a one-time cost instead of a per-step one"
@@ -13,8 +13,15 @@ meta:
   # Tri-state and fail-open: absent would mean "assumed to work everywhere",
   # which claims more than leaving it out appears to. gb300 is the one profile
   # with an end-to-end run behind it.
+  default_variant:
+    ascend_910b3: default
+    ascend_910c: default
+    ascend_950pr: default
   hardware:
     gb300: verified
+    ascend_910b3: supported
+    ascend_910c: supported
+    ascend_950pr: supported
   default_hardware: gb300
 
 model:
@@ -72,6 +79,7 @@ omni:
           -H "Content-Type: application/json" \
           -d '{"model":"Qwen/Qwen-Image-2.1","prompt":"a teapot","size":"1024x1024","num_inference_steps":40,"true_cfg_scale":1.0,"seed":42}'
     - id: i2i
+      endpoint: "/v1/images/edits"
       # /v1/images/edits is the OpenAI-compatible edit endpoint and the default
       # here. It takes multipart/form-data: the picture is a file upload and the
       # settings are form fields. Sending it a JSON body resets the connection.
@@ -93,7 +101,8 @@ omni:
         # .choices[0].message.content[0].image_url.url
 
 dependencies:
-  - note: "vLLM-Omni must be built from PR #7759. Qwen-Image-2.1 is not in a tagged release and not on main either, so a plain clone cannot serve it."
+  - brand: [NVIDIA, AMD]
+    note: "vLLM-Omni must be built from PR #7759. Qwen-Image-2.1 is not in a tagged release and not on main either, so a plain clone cannot serve it."
     command: "git clone https://github.com/vllm-project/vllm-omni.git && cd vllm-omni && git fetch origin pull/7759/head:qwen-image-2.1 && git checkout qwen-image-2.1 && uv pip install -e ."
 
 features: {}
@@ -106,13 +115,85 @@ variants:
     precision: bf16
     vram_minimum_gb: 40
     description: "Checkpoint precision. 33.1 GB of weights. Measured 34.0 GB peak on one GB300 at 1024x1024 with --vae-use-tiling (40 steps, CFG off); the contributors report ~40 GB on GB200. Sized by the repo formula (ceil(33.1 GB x 1.2) = 40), which the 34.0 GB measurement sits under."
+    hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--enforce-eager"
+          - "--diffusion-attention-backend"
+          - "FLASH_ATTN"
+        extra_env:
+          ASCEND_RT_VISIBLE_DEVICES: "0"
+      ascend_910b3: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Use one device with at least 64 GB of HBM. On an A3 node keep only the allocated device mount and match the visible ID."
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950pr: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
   fp8:
+    supported_hardware: [arch:sm90, arch:sm100, arch:sm103, arch:gfx942, arch:gfx950]
     precision: fp8
     vram_minimum_gb: 40
     description: "Online FP8 scoped to the DiT, holding the composition-sensitive `img_mlp` layers in BF16 (64 of 160 block linears quantized). 32 GB peak against 34 GB in BF16, and no faster. Quantizing the text encoder instead saves more — about 28 GB — and is one more key in the same JSON."
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"fp8","ignored_layers":["img_mlp"]}}'
+  w8a8:
+    precision: int8
+    label: "W8A8 · INT8"
+    description: "Online INT8 on the DiT. The text encoder and VAE keep their original precision."
+    vram_minimum_gb: 40
+    supported_hardware: [ascend_910b3, ascend_910c]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"int8"},"text_encoder":null,"vae":null}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b3: *ascend_a2
+      ascend_910c: *ascend_a3
+  w8a8_mxfp8:
+    precision: mxfp8
+    label: "W8A8 · MXFP8"
+    description: "Online MXFP8 on the DiT with BF16 attention."
+    vram_minimum_gb: 40
+    supported_hardware: [ascend_950pr]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"mxfp8"},"text_encoder":null,"vae":null}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr: *ascend_a5
+  w8a8f8:
+    precision: mxfp8
+    label: "W8A8F8"
+    description: "MXFP8 on the DiT and Q/K/V attention tensors. Step 0 keeps the original attention precision."
+    vram_minimum_gb: 40
+    supported_hardware: [ascend_950pr]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"mxfp8"},"text_encoder":null,"vae":null}'
+      - "--diffusion-kv-cache-dtype"
+      - "mxfp8"
+      - "--diffusion-kv-cache-skip-steps"
+      - "0"
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr: *ascend_a5
 
 compatible_strategies:
   - single_node_tp
@@ -120,6 +201,20 @@ compatible_strategies:
 hardware_overrides: {}
 
 strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b3:
+    title: "A2 910B3 · 1 NPU"
+    body: "Use one 64 GB device. BF16 and INT8 W8A8 share the same generation and edit requests."
+    link: &ascend_guide { href: "#ascend-npu", label: "Set up image generation and editing" }
+  ascend_910c:
+    title: "A3 910C · 1 NPU"
+    body: "Select one logical device on the A3 node. For Docker, keep only its device mount. W8A8 quantizes the DiT to INT8."
+    link: *ascend_guide
+  ascend_950pr:
+    title: "A5 950PR · 1 NPU"
+    body: "W8A8 uses MXFP8 for the DiT. W8A8F8 also quantizes Q/K/V after step 0. Select BF16 to change device families."
+    link: *ascend_guide
 
 guide: |
   ## Overview
@@ -155,6 +250,9 @@ guide: |
   latency.
 
   ## Prerequisites
+
+  For Ascend, follow the [NPU setup](#ascend-npu) and the installation
+  commands for your selected device. The GPU instructions follow below.
 
   This source checkout includes the pipeline and targets final vLLM 0.33.0.
   Full image-quality qualification remains pending; successful generation alone
@@ -353,6 +451,26 @@ guide: |
   - NVIDIA GPUs only.
   - VAE tiling (`--vae-use-tiling`) decodes in 512px tiles at 384px stride, halving
     on CUDA OOM down to 128px; tile sizes are not exposed as engine arguments.
+
+  ## Ascend NPU
+
+  Use the Ascend installation above for the base `Qwen/Qwen-Image-2.1`
+  checkpoint. Start with BF16 on one device in eager mode. Tensor, sequence
+  and CFG parallelism all default to one. Keep `FLASH_ATTN` for every mode.
+
+  | Device | W8A8 linear layers | W8A8F8 attention |
+  | --- | --- | --- |
+  | A2 / A3 | INT8 DiT | — |
+  | A5 | MXFP8 DiT | MXFP8 Q/K/V from step 1 |
+
+  The text encoder and VAE keep their checkpoint precision. Size memory for
+  the full checkpoint before online quantization. Use the same 1024×1024,
+  40-step request and seed to compare a quantized result against BF16.
+  For editing, put `plate.png` in the client directory and send multipart
+  form data. Both endpoints return the image in `.data[0].b64_json`.
+
+  See the [NPU deployment guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Qwen/Qwen-Image-2.1-NPU.md)
+  for device memory and parallelism choices.
 
   ## References
 

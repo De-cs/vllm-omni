@@ -5,7 +5,7 @@ meta:
   provider: "MiniMax"
   description: "Open-weight text-to-image and reference-image editing on the MiniMax-H3 DiT — six CFG-distilled steps per image, up to 16 reference images, 2K-class canvases, served via vLLM-Omni"
   date_added: 2026-11-10
-  date_updated: 2026-12-15
+  date_updated: 2026-12-24
   tasks:
     - omni
   performance_headline: "A 2720×1536 image in about 0.8 s and a 2048² edit in 1.35 s end to end on 4×H200"
@@ -15,6 +15,11 @@ meta:
   # H200, RTX PRO 6000, MI325X and MI350X ran end to end (see their recipes).
   # RTX PRO 6000 is a restricted profile and must be declared to appear in the
   # picker.
+  default_variant:
+    ascend_910b: default
+    ascend_910c: default
+    ascend_950pr_8x: default
+    ascend_950dt: default
   hardware:
     h200: verified
     # Single-GPU DLO: public image mirrored unchanged to a private registry.
@@ -23,6 +28,10 @@ meta:
     rtx_pro_6000_4x: verified
     mi325x: verified
     mi350x: verified
+    ascend_910b: supported
+    ascend_910c: supported
+    ascend_950pr_8x: supported
+    ascend_950dt: supported
 
 model:
   model_id: "MiniMaxAI/MiniMax-H3-Image"
@@ -64,6 +73,21 @@ omni:
   port: 8000
   tasks:
     - id: t2i
+      hardware_overrides:
+        ascend_910b: &ascend_t2i
+          curl: |
+            curl -fsS http://127.0.0.1:8000/v1/images/generations \
+              -H 'Content-Type: application/json' \
+              -d '{
+                "model":"MiniMaxAI/MiniMax-H3-Image",
+                "prompt":"Documentary photograph of a lighthouse keeper on a cliff at dawn, Kodak Portra 400",
+                "size":"2048x2048",
+                "seed":42,
+                "response_format":"b64_json"
+              }' | jq -er '.data[0].b64_json' | base64 -d > t2i-2048.png
+        ascend_910c: *ascend_t2i
+        ascend_950pr_8x: *ascend_t2i
+        ascend_950dt: *ascend_t2i
       description: "Text to image. Six steps; requests smaller than 2048² are generated on a 2048²-area canvas and resized back. 0.77 s for 1024² and 0.88 s for 2048² end to end on 4×H200."
       curl: |
         curl -s http://localhost:8000/v1/images/generations \
@@ -76,6 +100,23 @@ omni:
             "response_format": "b64_json"
           }' | jq -r '.data[0].b64_json' | base64 -d > t2i.png
     - id: i2i
+      endpoint: "/v1/images/edits"
+      hardware_overrides:
+        ascend_910b: &ascend_i2i
+          curl: |
+            ASSETS=/path/to/MiniMax-H3-Image/examples
+
+            curl -fsS http://127.0.0.1:8000/v1/images/edits \
+              -F 'model=MiniMaxAI/MiniMax-H3-Image' \
+              -F "image=@$ASSETS/reference1.png;type=image/png" \
+              -F "prompt=<$ASSETS/prompt.edit.txt" \
+              -F 'size=4096x4096' \
+              -F 'seed=1234' -F 'generator_device=cpu' \
+              -F 'response_format=b64_json' -F 'output_format=png' \
+              | jq -er '.data[0].b64_json' | base64 -d > edit-4096.png
+        ascend_910c: *ascend_i2i
+        ascend_950pr_8x: *ascend_i2i
+        ascend_950dt: *ascend_i2i
       description: "Reference-image editing. One to 16 references, presented to the model as Picture 1, Picture 2, … in upload order. 1.35 s for a 2048² edit on 4×H200."
       curl: |
         curl -s http://localhost:8000/v1/images/edits \
@@ -98,6 +139,71 @@ variants:
     vram_minimum_gb: 153
     description: "BF16 checkpoint: 66 GB DiT, 67 GB Qwen3-VL text encoder, 2.3 GB FP32 VAE. Peak per GPU on H200: 81.3 GiB (SP 4), 52.2 GiB (TP 2 × SP 2), 36.2 GiB (TP 4), 63.3 GiB (2 GPUs, TP 2)."
     hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--host"
+          - "127.0.0.1"
+          - "--served-model-name"
+          - "MiniMaxAI/MiniMax-H3-Image"
+          - "--enforce-eager"
+          - "--stage-init-timeout"
+          - "1500"
+          - "--init-timeout"
+          - "1750"
+        extra_env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+          PYTORCH_NPU_ALLOC_CONF: "expandable_segments:True"
+      ascend_910b: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Cache the image checkpoint and the MiniMax-H3 text encoder before launching offline. Keep only the device mounts listed in ASCEND_RT_VISIBLE_DEVICES."
+        extra_env: &eight_devices
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
+        extra_args: &ascend_tp8
+          - "--num-gpus"
+          - "8"
+          - "--tensor-parallel-size"
+          - "8"
+          - "--usp"
+          - "1"
+          - "--text-encoder-tp-size"
+          - "8"
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+        extra_env: *eight_devices
+        extra_args: *ascend_tp8
+      ascend_950pr_8x: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
+        extra_env:
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3"
+        extra_args:
+          - "--num-gpus"
+          - "4"
+          - "--tensor-parallel-size"
+          - "1"
+          - "--usp"
+          - "4"
+          - "--ring"
+          - "1"
+          - "--text-encoder-tp-size"
+          - "4"
+      ascend_950dt: *ascend_a5
       # Configuration-only: SP 4 does not fit 80 GB, so H100 shards the DiT with TP 4.
       h100:
         extra_args:
@@ -121,6 +227,7 @@ variants:
           - "2"
 
   dlo:
+    supported_hardware: [arch:sm90, arch:sm100, arch:sm103, arch:sm89, arch:sm120, arch:gfx942, arch:gfx950]
     label: "BF16 + DLO"
     precision: bf16
     vram_minimum_gb: 16
@@ -140,6 +247,59 @@ variants:
         extra_args:
           - "--tensor-parallel-size"
           - "1"
+  w8a8:
+    precision: int8
+    label: "W8A8 · INT8"
+    description: "Experimental online INT8 for the DiT on 910. Compare generation and editing against BF16 before use."
+    vram_minimum_gb: 153
+    supported_hardware: [ascend_910b, ascend_910c]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"int8"}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b:
+        <<: *ascend_a2
+        extra_args: &ascend_tp2_sp4
+          - "--num-gpus"
+          - "8"
+          - "--tensor-parallel-size"
+          - "2"
+          - "--usp"
+          - "4"
+          - "--text-encoder-tp-size"
+          - "8"
+      ascend_910c:
+        <<: *ascend_a3
+        extra_args: *ascend_tp2_sp4
+  w8a8_mxfp8:
+    precision: mxfp8
+    label: "W8A8 · MXFP8"
+    description: "Online MXFP8 for the DiT on four A5 devices. The text encoder stays in BF16."
+    vram_minimum_gb: 153
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"mxfp8"}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: *ascend_a5
+      ascend_950dt: *ascend_a5
+  w8a8f8:
+    precision: mxfp8
+    label: "W8A8F8"
+    description: "Online MXFP8 DiT with FP8 FlashAttention in C8V16_TILING512 mode."
+    vram_minimum_gb: 153
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"mxfp8"}}'
+      - "--diffusion-attention-config"
+      - '{"default":{"backend":"FLASH_ATTN","quant":{"precision":"fp8","fp8_fa_mode":"C8V16_TILING512"}}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: *ascend_a5
+      ascend_950dt: *ascend_a5
 
 compatible_strategies: []
 
@@ -176,6 +336,33 @@ notes:
       metadata, follow the [local model preparation and workaround](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-Image-4090.md#prepare-the-downloaded-model).
       Current upstream handles the local encoder without editing the index.
 
+hardware_notes:
+  ascend_910b:
+    title: "A2 910B · 8 NPUs"
+    body: "Use TP 8 for BF16. The experimental INT8 mode uses TP 2 × USP 4. Both use text-encoder TP 8."
+    link: &ascend_guide { href: "#ascend-npu", label: "Prepare the encoder and compare modes" }
+  ascend_910c:
+    title: "A3 910C · 4 cards, 8 dies"
+    body: "Use devices 0–7 and omit Docker mounts 8–15 for a four-card allocation. BF16 uses TP 8. Experimental INT8 uses TP 2 × USP 4."
+    link: *ascend_guide
+  ascend_950pr_8x:
+    title: "A5 950PR · 4 NPUs"
+    body: "USP 4 and the encoder use devices 0–3. On a four-device allocation, remove Docker mounts 4–7. Select BF16 before switching to 910."
+    link: *ascend_guide
+  ascend_950dt:
+    title: "A5 950DT · 4 NPUs"
+    body: "Use devices 0–3 for TP 1 × USP 4. On a four-device allocation, remove Docker mounts 4–7. Select BF16 before switching to 910."
+    link: *ascend_guide
+
+troubleshooting:
+  - title: "The first request fails with an HCCL socket error"
+    when:
+      hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+    body: |
+      Check the interconnect domains for the selected devices. If the first
+      broadcast fails with `EI0006`, unset `HCCL_NPU_SOCKET_PORT_RANGE` on
+      split-domain hosts and restart the server.
+
 guide: |
   ## Overview
 
@@ -193,6 +380,12 @@ guide: |
 
   `model_index.json` names the base repository for the text encoder; vLLM-Omni
   downloads only that folder. Plan for about 127 GB of disk.
+
+  ## Prerequisites
+
+  Have the image checkpoint and its separate text encoder ready.
+  For Ascend, use the [NPU launch instructions](#ascend-npu) for the
+  offline cache layout and the matching build of vLLM-Omni.
 
   ## Request contract
 
@@ -275,6 +468,36 @@ guide: |
   eagerly on ROCm (#12161, tracking #12022), so no extra flag is needed.
   MI325X and MI350X are verified; MI300X and MI355X share their architectures
   but were not measured.
+
+  ## Ascend NPU
+
+  The image checkpoint loads its text encoder from `MiniMaxAI/MiniMax-H3`.
+  Before starting in offline mode, populate both entries in the Hugging Face
+  cache visible to the server. Docker mounts the host cache at
+  `/root/.cache/huggingface`.
+
+  ```bash
+  hf download MiniMaxAI/MiniMax-H3-Image
+  hf download MiniMaxAI/MiniMax-H3 --include 'text_encoder/*'
+  ```
+
+  | Device | DiT parallelism | Encoder | Quantization |
+  | --- | --- | --- | --- |
+  | A2 / A3 (8 devices) | TP 8 | TP 8 | BF16 |
+  | A2 / A3 (8 devices) | TP 2 × USP 4 | TP 8 | Experimental INT8 DiT |
+  | A5 (4 devices) | TP 1 × USP 4, ring 1 | TP 4 | BF16, MXFP8 DiT or MXFP8 DiT with FP8 attention |
+
+  Use BF16 for the first run. Validate the 910 INT8 path on your build
+  before relying on it. On 950, W8A8F8 needs a MindIE-SD build supporting
+  `C8V16_TILING512`. Use one image per request. Keep the original
+  checkpoint available in all modes.
+
+  The same service handles both tasks on port 8000. Generate a 2048×2048
+  PNG first. For the 4096×4096 edit, point `ASSETS` at the directory with
+  `reference1.png` and `prompt.edit.txt`. The client needs `jq` and `base64`.
+
+  See the [NPU guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/MiniMaxAI/MiniMax-H3-Image-NPU.md)
+  for the checkpoint layout and an alternative local encoder setup.
 
   ## References
 

@@ -4,7 +4,7 @@ meta:
   provider: "NVIDIA"
   description: "Compact 16B omnimodal world model (Mixture-of-Transformers) for multimodal understanding, world simulation, future prediction, action reasoning, and Physical AI"
   date_added: 2026-06-02
-  date_updated: 2026-06-02
+  date_updated: 2026-12-24
   tasks:
     - omni
   performance_headline: "16B omnimodal world model — single-GPU H200 video/audio generation"
@@ -12,9 +12,16 @@ meta:
     - nvidia/Cosmos3-Super
     - nvidia/Cosmos3-Super-Text2Image
     - nvidia/Cosmos3-Super-Image2Video
+  default_variant:
+    ascend_910b3: default
+    ascend_910c: default
+    ascend_950pr: default
   hardware:
     h200: verified
     h100: verified
+    ascend_910b3: supported
+    ascend_910c: supported
+    ascend_950pr: supported
 
 model:
   model_id: "nvidia/Cosmos3-Nano"
@@ -44,6 +51,22 @@ omni:
   # for best quality — see the guide.
   tasks:
     - id: t2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b3: &ascend_t2v
+          curl: |
+            curl -fsS -X POST http://localhost:8000/v1/videos/sync \
+              -H "Accept: video/mp4" \
+              -F "model=nvidia/Cosmos3-Nano" \
+              -F "prompt=A robot arm is cleaning a plate in the kitchen" \
+              -F "negative_prompt=blurry, distorted, low quality, jittery, deformed" \
+              -F "size=1280x720" -F "num_frames=49" -F "fps=24" \
+              -F "num_inference_steps=20" -F "guidance_scale=6.0" \
+              -F "max_sequence_length=4096" -F "flow_shift=10.0" \
+              -F "seed=123" \
+              -o cosmos3_nano_t2v.mp4
+        ascend_910c: *ascend_t2v
+        ascend_950pr: *ascend_t2v
       description: "Text → video (audio muxed into the MP4)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -60,6 +83,21 @@ omni:
           -F "seed=123" \
           --output output.mp4
     - id: i2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b3: &ascend_i2v
+          curl: |
+            curl -fsS -X POST http://localhost:8000/v1/videos/sync \
+              -H "Accept: video/mp4" \
+              -F "model=nvidia/Cosmos3-Nano" \
+              -F "prompt=The scene comes to life with smooth, natural motion." \
+              -F "size=1280x720" -F "num_frames=25" -F "fps=8" \
+              -F "num_inference_steps=10" -F "guidance_scale=6.0" \
+              -F "seed=42" \
+              -F "input_reference=@reference.jpg;type=image/jpeg" \
+              -o cosmos3_nano_i2v.mp4
+        ascend_910c: *ascend_i2v
+        ascend_950pr: *ascend_i2v
       description: "Image → video (temporally coherent, audio muxed in)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -86,12 +124,97 @@ variants:
     precision: bf16
     vram_minimum_gb: 39
     description: "BF16 weights — single-GPU H200 omni generation"
+    hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--served-model-name"
+          - "nvidia/Cosmos3-Nano"
+          - "--host"
+          - "127.0.0.1"
+          - "--dtype"
+          - "bfloat16"
+          - "--enforce-eager"
+          - "--diffusion-attention-backend"
+          - "FLASH_ATTN"
+          - "--tensor-parallel-size"
+          - "1"
+          - "--cfg-parallel-size"
+          - "1"
+          - "--ulysses-degree"
+          - "1"
+          - "--ring-degree"
+          - "1"
+        extra_env:
+          HF_TOKEN: "$HF_TOKEN"
+          ASCEND_RT_VISIBLE_DEVICES: "0"
+          VLLM_WORKER_MULTIPROC_METHOD: "spawn"
+      ascend_910b3: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Check access to nvidia/Cosmos-1.0-Guardrail and install cosmos-guardrail in the serving environment. Keep only the allocated NPU device mounts."
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950pr: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
+  w8a8:
+    precision: int8
+    label: "W8A8 · INT8"
+    description: "Dynamic INT8 activations and weights in the DiT. The other components keep their checkpoint precision."
+    vram_minimum_gb: 39
+    supported_hardware: [ascend_910b3, ascend_910c]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"int8","activation_scheme":"dynamic"}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b3: *ascend_a2
+      ascend_910c: *ascend_a3
+  w8a8_mxfp8:
+    precision: mxfp8
+    label: "W8A8 · MXFP8"
+    description: "Online MXFP8 scoped to the DiT. The checkpoint and attention backend stay the same."
+    vram_minimum_gb: 39
+    supported_hardware: [ascend_950pr]
+    extra_args:
+      - "--diffusion-quantization-config"
+      - '{"transformer":{"method":"mxfp8"}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr: *ascend_a5
 
 compatible_strategies: []
 
 hardware_overrides: {}
 
 strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b3:
+    title: "A2 910B3 · 1 NPU"
+    body: "Start with BF16 on a 64 GB device. W8A8 uses dynamic INT8 on the DiT. Check guardrail access before starting."
+    link: &ascend_guide { href: "#ascend-npu", label: "Check guardrails and try T2I or V2V" }
+  ascend_910c:
+    title: "A3 910C · 1 logical device"
+    body: "Keep one NPU visible on the node. W8A8 uses dynamic INT8. Remove unused device mounts from Docker."
+    link: *ascend_guide
+  ascend_950pr:
+    title: "A5 950PR · 1 NPU"
+    body: "Use BF16 or MXFP8 on the DiT. Tensor, CFG, Ulysses and ring degrees stay at one."
+    link: *ascend_guide
 
 guide: |
   ## Overview
@@ -110,6 +233,9 @@ guide: |
   below.
 
   ## Prerequisites
+
+  For Ascend, follow the [NPU setup](#ascend-npu) and the installation
+  commands for your selected device. The GPU instructions follow below.
 
   - 1× H200 (or H100 / A100) for the documented single-GPU profile
   - The release-tested `vllm/vllm-omni:cosmos3` container, or vLLM-Omni installed
@@ -185,6 +311,60 @@ guide: |
 
   Then query the OpenAI-compatible `/v1/chat/completions` endpoint with text +
   image/video content.
+
+  ## Ascend NPU
+
+  The same Cosmos3-Nano service handles text-to-image, text-to-video,
+  image-to-video and video continuation. Use one device with eager execution
+  and FlashAttention. W8A8 uses dynamic INT8 on 910 and MXFP8 on 950.
+  Check both output quality and available HBM against BF16.
+
+  ### Before launch
+
+  The default guardrails load a gated checkpoint. Request access to
+  [nvidia/Cosmos-1.0-Guardrail](https://huggingface.co/nvidia/Cosmos-1.0-Guardrail),
+  install `cosmos-guardrail` in the serving environment and authenticate with
+  Hugging Face. For Docker, make sure the package is installed in the image
+  and export `HF_TOKEN` on the host. Docker forwards it by name. Keep
+  credentials out of the recipe.
+
+  Run the text-to-video example first. For image-to-video, place
+  `reference.jpg` in the client directory. The following two requests reuse
+  the running server. To time video generation, prefix the cURL request
+  with `time`. The generic Bench example targets text completions.
+
+  ### Text to image
+
+  ```bash
+  curl -fsS -X POST http://localhost:8000/v1/images/generations \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "nvidia/Cosmos3-Nano",
+      "prompt": "A photorealistic red sports car on a city street at golden hour, cinematic lighting.",
+      "negative_prompt": "blurry, distorted, low quality",
+      "size": "1024x1024", "n": 1, "response_format": "b64_json",
+      "num_inference_steps": 10, "guidance_scale": 7.0, "seed": 42
+    }' | jq -er '.data[0].b64_json' | base64 -d > cosmos3_nano_t2i.png
+  ```
+
+  ### Video to video
+
+  Place a short clip named `reference.mp4` in the client directory.
+
+  ```bash
+  curl -fsS -X POST http://localhost:8000/v1/videos/sync \
+    -H "Accept: video/mp4" \
+    -F "model=nvidia/Cosmos3-Nano" \
+    -F "prompt=Continue the same scene with smooth natural motion and consistent subjects." \
+    -F "size=1280x720" -F "num_frames=17" -F "fps=5" \
+    -F "num_inference_steps=10" -F "guidance_scale=6.0" \
+    -F "seed=42" \
+    -F "input_reference=@reference.mp4;type=video/mp4" \
+    -o cosmos3_nano_v2v.mp4
+  ```
+
+  See the [Cosmos3-Nano NPU examples](https://github.com/vllm-project/vllm-omni/blob/main/recipes/cosmos3/Cosmos3-Nano.md)
+  for additional inputs and output settings.
 
   ## References
 

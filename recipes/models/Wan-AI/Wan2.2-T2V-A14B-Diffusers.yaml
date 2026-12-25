@@ -4,10 +4,20 @@ meta:
   provider: "Wan (Alibaba)"
   description: "Wan2.2 video generation models — T2V/I2V MoE (14B active) and unified TI2V (5B dense), served via vLLM-Omni"
   date_added: 2025-12-31
-  date_updated: 2026-04-27
+  date_updated: 2026-12-24
   tasks:
     - omni
   related_recipes: []
+  default_variant:
+    ascend_910b: default
+    ascend_910c: default
+    ascend_950pr_8x: default
+    ascend_950dt: default
+  hardware:
+    ascend_910b: supported
+    ascend_910c: supported
+    ascend_950pr_8x: supported
+    ascend_950dt: supported
 
 model:
   model_id: "Wan-AI/Wan2.2-T2V-A14B-Diffusers"
@@ -25,21 +35,103 @@ omni:
   # the user clicks a Task pill.
   tasks:
     - id: t2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b: &ascend_t2v_910
+          extra_args:
+            - "--stage-overrides"
+            - '{"0":{"devices":"0,1","tensor_parallel_size":2}}'
+          curl: &ascend_t2v_request |
+            curl -fsS http://127.0.0.1:8098/v1/videos/sync \
+              -F "prompt=Two anthropomorphic cats in comfy boxing gear and bright gloves fight intensely on a spotlighted stage." \
+              -F "size=832x480" -F "num_frames=33" -F "fps=16" \
+              -F "num_inference_steps=40" -F "seed=42" \
+              -F "guidance_scale=4.0" -F "guidance_scale_2=4.0" \
+              -F "boundary_ratio=0.875" -F "flow_shift=5.0" \
+              -o wan22-t2v.mp4
+        ascend_910c: *ascend_t2v_910
+        ascend_950pr_8x: &ascend_t2v_950
+          extra_args: &ascend_cfg_usp
+            - "--cfg-parallel-size"
+            - "2"
+            - "--usp"
+            - "4"
+            - "--stage-overrides"
+            - '{"0":{"devices":"0,1,2,3,4,5,6,7"}}'
+            - "--vae-patch-parallel-size"
+            - "8"
+            - "--vae-use-tiling"
+          curl: *ascend_t2v_request
+        ascend_950dt: *ascend_t2v_950
       vram_minimum_gb: 152
       description: "T2V MoE — 14B active parameters"
     - id: i2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b: &ascend_i2v_910
+          extra_args:
+            - "--cfg-parallel-size"
+            - "2"
+            - "--stage-overrides"
+            - '{"0":{"devices":"0,1,2,3,4,5,6,7","ulysses_degree":4,"use_hsdp":true}}'
+            - "--vae-patch-parallel-size"
+            - "8"
+            - "--vae-use-tiling"
+          curl: &ascend_i2v_request |
+            curl --noproxy '*' -fsS http://127.0.0.1:8098/v1/videos/sync \
+              --form-string 'prompt=The camera moves forward slowly. A gentle breeze stirs the scene. Preserve the original subject and lighting.' \
+              --form-string 'negative_prompt=blurry, subtitles, flicker' \
+              -F input_reference=@input.jpg \
+              -F width=1280 -F height=720 \
+              -F num_frames=81 -F fps=16 -F num_inference_steps=40 -F seed=42 \
+              -F guidance_scale=3.5 -F guidance_scale_2=3.5 -F boundary_ratio=0.9 \
+              -o wan22-i2v.mp4
+        ascend_910c: *ascend_i2v_910
+        ascend_950pr_8x: &ascend_i2v_950
+          extra_args: *ascend_cfg_usp
+          curl: *ascend_i2v_request
+        ascend_950dt: *ascend_i2v_950
       model_id: "Wan-AI/Wan2.2-I2V-A14B-Diffusers"
       vram_minimum_gb: 40
       description: "I2V MoE — 14B active parameters"
     - id: ti2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b: &ascend_ti2v
+          extra_args:
+            - "--tensor-parallel-size"
+            - "1"
+            - "--cfg-parallel-size"
+            - "2"
+            - "--usp"
+            - "4"
+            - "--stage-overrides"
+            - '{"0":{"devices":"0,1,2,3,4,5,6,7"}}'
+            - "--vae-patch-parallel-size"
+            - "8"
+            - "--vae-use-tiling"
+          curl: |
+            curl --noproxy '*' -fsS http://127.0.0.1:8098/v1/videos/sync \
+              --form-string 'prompt=The camera moves forward slowly. A gentle breeze stirs the scene. Preserve the original subject and lighting.' \
+              --form-string 'negative_prompt=blurry, subtitles, flicker' \
+              -F input_reference=@input.jpg \
+              -F width=1280 -F height=704 \
+              -F num_frames=81 -F fps=16 -F num_inference_steps=40 -F seed=42 \
+              -F guidance_scale=5.0 \
+              -o wan22-ti2v.mp4
+        ascend_910c: *ascend_ti2v
+        ascend_950pr_8x: *ascend_ti2v
+        ascend_950dt: *ascend_ti2v
       model_id: "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
       vram_minimum_gb: 20
       description: "Unified Text+Image-to-Video — dense 5B"
 
 dependencies:
-  - note: "Pin vllm==0.12.0 for Wan2.2"
+  - brand: [NVIDIA, AMD]
+    note: "Pin vllm==0.12.0 for Wan2.2"
     command: "uv pip install vllm==0.12.0"
-  - note: "vllm-omni pinned to a specific commit that includes Wan2.2 text-to-video support"
+  - brand: [NVIDIA, AMD]
+    note: "vllm-omni pinned to a specific commit that includes Wan2.2 text-to-video support"
     command: "uv pip install git+https://github.com/vllm-project/vllm-omni.git@ef01223c42be10ee260b9f6e5ec31894cd09d86e"
 
 features: {}
@@ -51,6 +143,100 @@ variants:
     precision: bf16
     vram_minimum_gb: 152
     description: "BF16 — variants moved to omni.tasks (T2V / I2V / TI2V each pick a different checkpoint)"
+    hardware_overrides:
+      huawei: &ascend_common
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--host"
+          - "127.0.0.1"
+          - "--port"
+          - "8098"
+        extra_env:
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
+      ascend_910b: &ascend_a2
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Use the current Ascend image for the selected host. Match Docker mounts to the visible devices. The two-device BF16 T2V example uses only devices 0 and 1."
+        extra_env: &ascend_hsdp_env
+          MULTI_STREAM_MEMORY_REUSE: "2"
+          MINDIE_SD_FA_TYPE: "ascend_laser_attention"
+      ascend_910c: &ascend_a3
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
+        extra_env: *ascend_hsdp_env
+      ascend_950pr_8x: &ascend_a5
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
+        docker_shm_size: "64g"
+        install: *ascend_install
+      ascend_950dt: *ascend_a5
+  # The renderer applies variant args, then task args, then hardware args.
+  # TI2V overrides TP 4 with TP 1. Replace the whole stage mapping last so
+  # the BF16 I2V HSDP setting never combines with tensor parallelism.
+  w8a8:
+    precision: int8
+    label: "W8A8"
+    description: "Experimental online INT8. I2V uses TP 4 × CFG 2 and TI2V uses USP 4 × CFG 2."
+    vram_minimum_gb: 152
+    supported_hardware: [ascend_910b, ascend_910c]
+    extra_args:
+      - "--tensor-parallel-size"
+      - "4"
+      - "--cfg-parallel-size"
+      - "2"
+      - "--quantization"
+      - "int8"
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_910b:
+        <<: *ascend_a2
+        extra_env: {}
+        extra_args: &ascend_int8_stage
+          - "--stage-overrides"
+          - '{"0":{"devices":"0,1,2,3,4,5,6,7"}}'
+      ascend_910c:
+        <<: *ascend_a3
+        extra_env: {}
+        extra_args: *ascend_int8_stage
+  w8a8f8:
+    precision: mxfp8
+    label: "W8A8F8"
+    description: "Online MXFP8 quantization with MXFP8 Q/K/V attention."
+    vram_minimum_gb: 152
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    extra_args:
+      - "--quantization"
+      - "mxfp8"
+      - "--diffusion-kv-cache-dtype"
+      - "mxfp8"
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: *ascend_a5
+      ascend_950dt: *ascend_a5
+  w8a8f8_sparse:
+    precision: mxfp8
+    label: "W8A8F8 + Sparse Atten"
+    description: "MXFP8 with mixed-precision RainFusion self-attention. Start at 80% block sparsity on step 0."
+    vram_minimum_gb: 152
+    supported_hardware: [ascend_950pr_8x, ascend_950dt]
+    extra_args:
+      - "--quantization"
+      - "mxfp8"
+      - "--diffusion-attention-config"
+      - '{"per_role":{"self":{"backend":"RAINFUSION_ATTN","block_sparse":{"sparsity":0.8,"start_step":0,"sparse_type":"rf_v3","bsa_backend":"eagle","precision":"mix"}}}}'
+    hardware_overrides:
+      huawei: *ascend_common
+      ascend_950pr_8x: *ascend_a5
+      ascend_950dt: *ascend_a5
 
 compatible_strategies: []
 
@@ -61,6 +247,33 @@ hardware_overrides:
       SAFETENSORS_FAST_GPU: "1"
 
 strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b:
+    title: "A2 910B · Wan2.2"
+    body: "Use BF16 for the first run. I2V uses HSDP and TI2V uses USP 4 without sharding the weights. Check the experimental INT8 path against BF16."
+    link: &ascend_guide { href: "#ascend-npu", label: "Compare task layouts and request sizes" }
+  ascend_910c:
+    title: "A3 910C · Wan2.2"
+    body: "BF16 T2V uses two logical devices. I2V and TI2V use eight. W8A8 switches I2V to TP 4 and keeps TI2V at USP 4."
+    link: *ascend_guide
+  ascend_950pr_8x:
+    title: "A5 950PR · 8 NPUs"
+    body: "Use CFG 2 × USP 4. W8A8F8 uses MXFP8 Q/K/V. Sparse Atten applies RainFusion to self-attention from step 0."
+    link: *ascend_guide
+  ascend_950dt:
+    title: "A5 950DT · 8 NPUs"
+    body: "Use CFG 2 × USP 4. Choose BF16 for a reference output before testing dense or sparse MXFP8."
+    link: *ascend_guide
+
+troubleshooting:
+  - title: "The parallel group size does not match the device list"
+    when:
+      hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
+    body: |
+      Copy the complete command again after switching tasks. Each task
+      loads a different checkpoint. Check stage 0 placement and keep HSDP
+      off when using TP 4.
 
 guide: |
   ## Overview
@@ -73,6 +286,9 @@ guide: |
   - `Wan-AI/Wan2.2-TI2V-5B-Diffusers` — Unified Text+Image-to-Video (dense 5B)
 
   ## Prerequisites
+
+  For Ascend, follow the [NPU setup](#ascend-npu) and the installation
+  commands for your selected device. The GPU instructions follow below.
 
   - vLLM-Omni on top of vLLM 0.12.0
   - diffusers (bundled in vLLM-Omni CLI scripts)
@@ -217,6 +433,42 @@ guide: |
   | `guidance_scale` | 4.0–5.0 | Classifier-free guidance scale |
   | `boundary_ratio` | 0.875 | MoE boundary split ratio |
   | `flow_shift` | 5.0 (720p) / 12.0 (480p) | Scheduler flow shift |
+
+  ## Ascend NPU
+
+  Use the Ascend install block above. The older CUDA and ROCm pins in the
+  GPU guide apply only to those builds. Start the server again when you
+  change the task or quantization mode. The Ascend examples use port 8098.
+
+  | Task | A2 / A3 BF16 | A2 / A3 W8A8 | A5 | Request |
+  | --- | --- | --- | --- | --- |
+  | T2V A14B | TP 2 on devices 0–1 | TP 4 × CFG 2 | USP 4 × CFG 2 | 832×480, 33 frames |
+  | I2V A14B | USP 4 × CFG 2 with HSDP | TP 4 × CFG 2 | USP 4 × CFG 2 | 1280×720, 81 frames |
+  | TI2V 5B | USP 4 × CFG 2 | USP 4 × CFG 2 | USP 4 × CFG 2 | 1280×704, 81 frames |
+
+  The A3 BF16 T2V layout follows the
+  [two-device smoke test](https://github.com/vllm-project/vllm-omni/blob/main/tests/e2e/online_serving/test_wan22_t2v.py).
+  The remaining T2V layouts and the A2 INT8 I2V layout are candidates for
+  device validation. For BF16 I2V on 910, stage 0 sets `ulysses_degree: 4`
+  and `use_hsdp: true`. These correspond to `--usp 4` and `--use-hsdp` in
+  the [I2V guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Wan-AI/Wan2.2-I2V.md).
+  Install MindIE-SD for Laser Attention. For Docker, expose only your allocated
+  devices and adjust the mask and stage mapping together.
+
+  ### Check a request
+
+  For I2V and TI2V, supply `input.jpg` in the client directory. For a
+  repository example, set `input_reference` to
+  `@tests/assets/wan22_i2v/rabbit.png` from the vLLM-Omni checkout.
+  Verify the saved MP4's resolution and frame count before comparing modes.
+  To time a video, prefix the cURL request with `time`. The generic Bench
+  example targets a text service.
+
+  Online INT8 needs validation against BF16 on the chosen build. Use the
+  original checkpoint with the options above. A pre-quantized checkpoint
+  has its own loader requirements. On 950, dense W8A8F8 sets the Q/K/V
+  precision to MXFP8. The sparse mode uses the mixed-precision Eagle backend for
+  RainFusion self-attention with 80% sparsity from the first step.
 
   ## References
 

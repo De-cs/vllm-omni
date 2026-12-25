@@ -4,7 +4,7 @@ meta:
   provider: "NVIDIA"
   description: "Frontier-scale 64B omnimodal world model (Mixture-of-Transformers) for advanced multimodal understanding, world simulation, future prediction, action reasoning, and Physical AI"
   date_added: 2026-06-02
-  date_updated: 2026-06-02
+  date_updated: 2026-12-24
   tasks:
     - omni
   performance_headline: "64B omnimodal world model — ~55s/video on 8×H200 with HSDP + ulysses"
@@ -12,9 +12,14 @@ meta:
     - nvidia/Cosmos3-Nano
     - nvidia/Cosmos3-Super-Text2Image
     - nvidia/Cosmos3-Super-Image2Video
+  default_variant:
+    ascend_910b: default
+    ascend_910c: default
   hardware:
     h200: verified
     h100: verified
+    ascend_910b: supported
+    ascend_910c: supported
 
 model:
   model_id: "nvidia/Cosmos3-Super"
@@ -28,7 +33,7 @@ model:
   parameter_count: "64B"
   active_parameters: "64B"
   context_length: 262144
-  base_args:
+  base_args: &gpu_args
     - "--host"
     - "0.0.0.0"
     - "--port"
@@ -51,6 +56,17 @@ omni:
   # audio is muxed into the output MP4.
   tasks:
     - id: t2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b: &ascend_t2v
+          curl: |
+            curl -fsS -X POST http://localhost:8000/v1/videos/sync -H "Accept: video/mp4" \
+              -F "model=nvidia/Cosmos3-Super" -F "prompt=A robot arm is cleaning a plate in the kitchen" \
+              -F "size=1280x720" -F "num_frames=189" -F "fps=24" -F "num_inference_steps=35" \
+              -F "guidance_scale=6.0" -F "max_sequence_length=4096" -F "flow_shift=10.0" \
+              -F 'extra_params={"use_resolution_template":false,"use_duration_template":false}' \
+              -F "seed=17" -o cosmos3_super_t2v.mp4
+        ascend_910c: *ascend_t2v
       description: "Text → video (audio muxed into the MP4)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -67,6 +83,18 @@ omni:
           -F "seed=123" \
           --output output.mp4
     - id: i2v
+      endpoint: "/v1/videos/sync"
+      hardware_overrides:
+        ascend_910b: &ascend_i2v
+          curl: |
+            curl -fsS -X POST http://localhost:8000/v1/videos/sync -H "Accept: video/mp4" \
+              -F "model=nvidia/Cosmos3-Super" -F "prompt=The scene comes to life with smooth, natural motion." \
+              -F "size=1280x720" -F "num_frames=189" -F "fps=24" -F "num_inference_steps=35" \
+              -F "guidance_scale=6.0" -F "max_sequence_length=4096" -F "flow_shift=10.0" \
+              -F 'extra_params={"use_resolution_template":false,"use_duration_template":false}' \
+              -F "seed=1111" -F "input_reference=@reference.jpg;type=image/jpeg" \
+              -o cosmos3_super_i2v.mp4
+        ascend_910c: *ascend_i2v
       description: "Image → video (temporally coherent, audio muxed in)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -93,12 +121,62 @@ variants:
     precision: bf16
     vram_minimum_gb: 154
     description: "BF16 weights — frontier-scale; 8×H200/H100/A100 node recommended"
+    # Replace the full launch on Ascend. Appending TP 8 to the GPU flags
+    # would leave HSDP and CFG parallelism enabled.
+    base_args: []
+    hardware_overrides:
+      default:
+        extra_args: *gpu_args
+      huawei:
+        docker_serve_command: "vllm serve"
+        extra_args:
+          - "--host"
+          - "127.0.0.1"
+          - "--port"
+          - "8000"
+          - "--tensor-parallel-size"
+          - "8"
+          - "--model-class-name"
+          - "Cosmos3OmniDiffusersPipeline"
+          - "--init-timeout"
+          - "1800"
+        extra_env:
+          HF_TOKEN: "$HF_TOKEN"
+          ASCEND_RT_VISIBLE_DEVICES: "0,1,2,3,4,5,6,7"
+          MINDIE_SD_FA_TYPE: "ascend_laser_attention"
+      ascend_910b:
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
+        docker_shm_size: "64g"
+        install: &ascend_install
+          pip:
+            note: "Use the vLLM-Ascend v0.34.0 environment with matching CANN and torch_npu for your device."
+            command: |
+              git clone --depth 1 --branch v0.35.0rc1 https://github.com/vllm-project/vllm-omni.git /path/to/vllm-omni
+              cd /path/to/vllm-omni
+              VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
+          docker:
+            vllm_version: "0.34.0"
+            note: "Check access to nvidia/Cosmos-1.0-Guardrail and install cosmos-guardrail in the serving environment. Keep only the allocated eight NPU device mounts."
+      ascend_910c:
+        docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
+        docker_shm_size: "64g"
+        install: *ascend_install
 
 compatible_strategies: []
 
 hardware_overrides: {}
 
 strategy_overrides: {}
+
+hardware_notes:
+  ascend_910b:
+    title: "A2 910B · 8 NPUs"
+    body: "Use TP 8 with MindIE-SD Laser Attention. The server loads the Super pipeline in BF16."
+    link: &ascend_guide { href: "#ascend-npu", label: "Check guardrails and try T2I or V2V" }
+  ascend_910c:
+    title: "A3 910C · 4 cards, 8 dies"
+    body: "Use devices 0–7 for TP 8. Remove device mounts 8–15 on an eight-die allocation."
+    link: *ascend_guide
 
 guide: |
   ## Overview
@@ -117,6 +195,9 @@ guide: |
   below.
 
   ## Prerequisites
+
+  For Ascend, follow the [NPU setup](#ascend-npu) and the installation
+  commands for your selected device. The GPU instructions follow below.
 
   - 8× H200, H100, or A100 for the documented full-node profile
   - The release-tested `vllm/vllm-omni:cosmos3` container, or vLLM-Omni installed
@@ -196,6 +277,57 @@ guide: |
 
   Then query the OpenAI-compatible `/v1/chat/completions` endpoint with text +
   image/video content.
+
+  ## Ascend NPU
+
+  The same Cosmos3-Super service handles text-to-image, text-to-video,
+  image-to-video and video continuation. Use eight visible devices and
+  install MindIE-SD for Laser Attention. The Ascend launch uses TP 8 with
+  the Cosmos3 Omni pipeline. Leave HSDP and CFG sharding off.
+
+  ### Before launch
+
+  The default guardrails load a gated checkpoint. Request access to
+  [nvidia/Cosmos-1.0-Guardrail](https://huggingface.co/nvidia/Cosmos-1.0-Guardrail),
+  install `cosmos-guardrail` in the serving environment and authenticate with
+  Hugging Face. For Docker, make sure the package is installed in the image
+  and export `HF_TOKEN` on the host. Docker forwards it by name. Keep
+  credentials out of the recipe.
+
+  Run the text-to-video example first. For image-to-video, place
+  `reference.jpg` in the client directory. The following two requests reuse
+  the running server. To time video generation, prefix the cURL request
+  with `time`. The generic Bench example targets text completions.
+
+  ### Text to image
+
+  ```bash
+  curl -fsS -X POST http://localhost:8000/v1/images/generations \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "nvidia/Cosmos3-Super",
+      "prompt": "A photorealistic red sports car on a city street at golden hour, cinematic lighting.",
+      "size": "1024x1024", "n": 1, "response_format": "b64_json",
+      "num_inference_steps": 50, "guidance_scale": 7.0, "seed": 42
+    }' | jq -er '.data[0].b64_json' | base64 -d > cosmos3_super_t2i.png
+  ```
+
+  ### Video to video
+
+  Place a short clip named `reference.mp4` in the client directory.
+
+  ```bash
+  curl -fsS -X POST http://localhost:8000/v1/videos/sync -H "Accept: video/mp4" \
+    -F "model=nvidia/Cosmos3-Super" -F "prompt=Continue the same scene with smooth natural motion." \
+    -F "size=1280x720" -F "num_frames=189" -F "fps=24" -F "num_inference_steps=35" \
+    -F "guidance_scale=6.0" -F "max_sequence_length=4096" -F "flow_shift=10.0" \
+    -F 'extra_params={"condition_frame_indexes_vision":[0,1],"condition_video_keep":"first"}' \
+    -F "seed=2222" -F "input_reference=@reference.mp4;type=video/mp4" \
+    -o cosmos3_super_v2v.mp4
+  ```
+
+  See the [Cosmos3-Super NPU examples](https://github.com/vllm-project/vllm-omni/blob/main/recipes/cosmos3/Cosmos3-Super.md)
+  for additional inputs and output settings.
 
   ## References
 
