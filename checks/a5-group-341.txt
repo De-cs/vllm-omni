@@ -1,0 +1,228 @@
+Omni 3673fdbc43d27aaeba21ab4170ac9ab1a94e4c11
+PyPI mindiesd==3.4.1
+python3 -m pytest -s -v --tb=short -rs tests/diffusion/quantization/test_ascend_online_moe.py tests/diffusion/models/vidu_s3/test_kernels.py tests/diffusion/models/cosmos3/test_qkv_npu.py tests/diffusion/ar_diffusion/test_segmented_kv_npu.py tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py tests/diffusion/models/magi2/test_npu_mhc.py tests/platforms/npu/test_minicpmo_5_5_code2wav.py tests/platforms/npu/test_minicpmo_5_5_model_state.py tests/platforms/npu/test_minicpmo_cfm_layer_norm.py -m "core_model and npu and A5" --run-level core_model
+
+[W1229 18:37:46.651194210 FunctionLoader.cpp:44] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+Optional module torchcodec.decoders is installed but failed to import: Could not load this library: $SITE_PACKAGES/torchcodec/libtorchcodec_image.so
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+============================= test session starts ==============================
+platform linux -- Python 3.12.13, pytest-8.4.2, pluggy-1.7.0 -- /usr/local/python3.12.13/bin/python3
+cachedir: .pytest_cache
+rootdir: $JOB/ci
+configfile: pyproject.toml
+plugins: asyncio-1.1.0, mock-3.14.0, platformdirs-4.16.0, typeguard-4.7.0, hydra-core-1.3.8, xdist-3.6.1, anyio-4.16.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... [W1229 18:38:03.752390310 OptionRegister.cpp:88] Warning: Current device only support allow_internal_format=False, the requested value True is invalid and has been reverted to False. (function operator())
+collected 188 items / 109 deselected / 79 selected
+
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec0-int8-ar] --- Running test: test_stage_expert_selection[spec0-int8-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec0-int8-dit] --- Running test: test_stage_expert_selection[spec0-int8-dit]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec1-None-ar] --- Running test: test_stage_expert_selection[spec1-None-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec1-None-dit] --- Running test: test_stage_expert_selection[spec1-None-dit]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec2-mxfp8-ar] --- Running test: test_stage_expert_selection[spec2-mxfp8-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec2-mxfp8-dit] --- Running test: test_stage_expert_selection[spec2-mxfp8-dit]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec3-mxfp8-ar] --- Running test: test_stage_expert_selection[spec3-mxfp8-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec3-mxfp8-dit] --- Running test: test_stage_expert_selection[spec3-mxfp8-dit]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec4-None-ar] --- Running test: test_stage_expert_selection[spec4-None-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_stage_expert_selection[spec4-None-dit] --- Running test: test_stage_expert_selection[spec4-None-dit]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-ar] --- Running test: test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-dit_ascend] --- Running test: test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-dit_ascend]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-dit_mindiesd] --- Running test: test_online_moe_weight_only_selects_routed_experts[int8_per_channel_static-int8-dit_mindiesd]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-ar] --- Running test: test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-ar]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-dit_ascend] --- Running test: test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-dit_ascend]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-dit_mindiesd] --- Running test: test_online_moe_weight_only_selects_routed_experts[mxfp8-mxfp8-dit_mindiesd]
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_expert_config_keeps_serialized_quantization_config --- Running test: test_expert_config_keeps_serialized_quantization_config
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_prebuilt_component_preserves_omni_expert_skip_rules --- Running test: test_prebuilt_component_preserves_omni_expert_skip_rules
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_global_int8_leaves_routed_experts_unquantized --- Running test: test_global_int8_leaves_routed_experts_unquantized
+PASSED
+tests/diffusion/quantization/test_ascend_online_moe.py::test_online_expert_load[mxfp8] --- Running test: test_online_expert_load[mxfp8]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-17-3-64] --- Running test: test_vidu_int8_group_scales[a5-17-3-64]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-5-9-128] --- Running test: test_vidu_int8_group_scales[a5-5-9-128]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-1-1-128] --- Running test: test_vidu_int8_group_scales[a5-1-1-128]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_attention_noncausal[a5] --- Running test: test_vidu_attention_noncausal[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_rounds_values_next_to_half_integer[a5] --- Running test: test_vidu_int8_rounds_values_next_to_half_integer[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_saturates_large_finite_activations[a5] --- Running test: test_vidu_int8_saturates_large_finite_activations[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_rotary_tables[a5] --- Running test: test_vidu_rotary_tables[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_rotary_rounds_the_sine_term_before_fma[a5] --- Running test: test_vidu_fused_rotary_rounds_the_sine_term_before_fma[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_unpack_preserves_signed_byte_wrapping[a5] --- Running test: test_vidu_pro_w4a8_unpack_preserves_signed_byte_wrapping[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_linear[a5-128-128] --- Running test: test_vidu_pro_w4a8_linear[a5-128-128]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_linear[a5-153-29] --- Running test: test_vidu_pro_w4a8_linear[a5-153-29]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_routed_w4a8[a5-128] --- Running test: test_vidu_pro_routed_w4a8[a5-128]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_routed_w4a8[a5-135] --- Running test: test_vidu_pro_routed_w4a8[a5-135]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_bf16_expert_projections[a5] --- Running test: test_vidu_bf16_expert_projections[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_backbone_linear[ignored_layers-a5] --- Running test: test_online_backbone_linear[ignored_layers-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_backbone_linear[prefix-a5] --- Running test: test_online_backbone_linear[prefix-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_refiner_converts_groupwise_weights[ignored_layers-a5] --- Running test: test_online_refiner_converts_groupwise_weights[ignored_layers-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_refiner_converts_groupwise_weights[prefix-a5] --- Running test: test_online_refiner_converts_groupwise_weights[prefix-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_pro_mxfp8_experts[ignored_layers-a5] --- Running test: test_online_pro_mxfp8_experts[ignored_layers-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_pro_mxfp8_experts[prefix-a5] --- Running test: test_online_pro_mxfp8_experts[prefix-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_norm_rotary_variants[a5] --- Running test: test_vidu_fused_norm_rotary_variants[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_gated_mlp_int8[a5] --- Running test: test_vidu_gated_mlp_int8[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_refiner_affine[a5] --- Running test: test_vidu_refiner_affine[a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[cache-widths0-a5] --- Running test: test_vidu_eagle_qkv[cache-widths0-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[cache-widths1-a5] --- Running test: test_vidu_eagle_qkv[cache-widths1-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[no_cache-widths0-a5] --- Running test: test_vidu_eagle_qkv[no_cache-widths0-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[no_cache-widths1-a5] --- Running test: test_vidu_eagle_qkv[no_cache-widths1-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[refiner-widths0-a5] --- Running test: test_vidu_eagle_qkv[refiner-widths0-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[refiner-widths1-a5] --- Running test: test_vidu_eagle_qkv[refiner-widths1-a5]
+PASSED
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_qkv_fallback[a5] --- Running test: test_vidu_qkv_fallback[a5]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_qkv_requantize_dispatch[None] --- Running test: test_qkv_requantize_dispatch[None]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_qkv_requantize_dispatch[adapter] --- Running test: test_qkv_requantize_dispatch[adapter]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[bf16-und] --- Running test: test_pipeline_to_eagle[bf16-und]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[bf16-t2i] --- Running test: test_pipeline_to_eagle[bf16-t2i]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[bf16-t2v25] --- Running test: test_pipeline_to_eagle[bf16-t2v25]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[int8-und] --- Running test: test_pipeline_to_eagle[int8-und]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[int8-t2i] --- Running test: test_pipeline_to_eagle[int8-t2i]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[int8-t2v25] --- Running test: test_pipeline_to_eagle[int8-t2v25]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[mxfp8-und] --- Running test: test_pipeline_to_eagle[mxfp8-und]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[mxfp8-t2i] --- Running test: test_pipeline_to_eagle[mxfp8-t2i]
+PASSED
+tests/diffusion/models/cosmos3/test_qkv_npu.py::test_pipeline_to_eagle[mxfp8-t2v25] --- Running test: test_pipeline_to_eagle[mxfp8-t2v25]
+PASSED
+tests/diffusion/ar_diffusion/test_segmented_kv_npu.py::test_stage_after_retained_history --- Running test: test_stage_after_retained_history
+PASSED
+tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py::test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[5376-True] --- Running test: test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[5376-True]
+PASSED
+tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py::test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[7168-True] --- Running test: test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[7168-True]
+PASSED
+tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py::test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[8192-False] --- Running test: test_indexed_gate_rms_norm_scale_shift_dispatches_eagle[8192-False]
+PASSED
+tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py::test_fused_modulation_keeps_fp32_affine_intermediates[False] --- Running test: test_fused_modulation_keeps_fp32_affine_intermediates[False]
+PASSED
+tests/diffusion/models/minimax_h3/test_minimax_h3_modulation.py::test_fused_modulation_keeps_fp32_affine_intermediates[True] --- Running test: test_fused_modulation_keeps_fp32_affine_intermediates[True]
+PASSED
+tests/diffusion/models/magi2/test_npu_mhc.py::test_mhc_startup[False] $SITE_PACKAGES/fla_npu_opp_env.py:149: RuntimeWarning: fla_npu: normalized package-local ASCEND_CUSTOM_OPP_PATH entries to overlay-first vendor order and removed legacy OPP-root/op_api-lib entries.
+  _normalize_custom_opp_path(vendor_dirs)
+[W1229 18:38:12.660156830 FunctionLoader.cpp:44] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+Optional module torchcodec.decoders is installed but failed to import: Could not load this library: $SITE_PACKAGES/torchcodec/libtorchcodec_image.so
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+--- Running test: test_mhc_startup[False]
+PASSED
+tests/diffusion/models/magi2/test_npu_mhc.py::test_mhc_startup[True] $SITE_PACKAGES/fla_npu_opp_env.py:149: RuntimeWarning: fla_npu: normalized package-local ASCEND_CUSTOM_OPP_PATH entries to overlay-first vendor order and removed legacy OPP-root/op_api-lib entries.
+  _normalize_custom_opp_path(vendor_dirs)
+[W1229 18:38:28.496599820 FunctionLoader.cpp:44] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+Optional module torchcodec.decoders is installed but failed to import: Could not load this library: $SITE_PACKAGES/torchcodec/libtorchcodec_image.so
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+--- Running test: test_mhc_startup[True]
+PASSED
+tests/diffusion/models/magi2/test_npu_mhc.py::test_mhc_nonzero_against_native[attn] --- Running test: test_mhc_nonzero_against_native[attn]
+PASSED
+tests/diffusion/models/magi2/test_npu_mhc.py::test_mhc_nonzero_against_native[mlp] --- Running test: test_mhc_nonzero_against_native[mlp]
+PASSED
+tests/diffusion/models/magi2/test_npu_mhc.py::test_mhc_real_operators --- Running test: test_mhc_real_operators
+PASSED
+tests/platforms/npu/test_minicpmo_5_5_code2wav.py::test_causal_flow_replay_keeps_independent_histories --- Running test: test_causal_flow_replay_keeps_independent_histories
+PASSED
+tests/platforms/npu/test_minicpmo_5_5_code2wav.py::test_stage_installs_graphs_with_configured_budget --- Running test: test_stage_installs_graphs_with_configured_budget
+PASSED
+tests/platforms/npu/test_minicpmo_5_5_code2wav.py::test_causal_flow_zero_budget_preserves_eager_decoder --- Running test: test_causal_flow_zero_budget_preserves_eager_decoder
+PASSED
+tests/platforms/npu/test_minicpmo_5_5_model_state.py::test_hybrid_state_uses_ascend_attention_and_gdn --- Running test: test_hybrid_state_uses_ascend_attention_and_gdn
+PASSED
+tests/platforms/npu/test_minicpmo_5_5_model_state.py::test_thinker_routes_hybrid_attention_to_ascend --- Running test: test_thinker_routes_hybrid_attention_to_ascend
+SKIPPED
+tests/platforms/npu/test_minicpmo_cfm_layer_norm.py::test_large_cfm_residual_layer_norm[False] --- Running test: test_large_cfm_residual_layer_norm[False]
+PASSED
+tests/platforms/npu/test_minicpmo_cfm_layer_norm.py::test_large_cfm_residual_layer_norm[True] --- Running test: test_large_cfm_residual_layer_norm[True]
+PASSED
+
+=============================== warnings summary ===============================
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+
+vllm_omni/protocol/realtime/audio.py:20
+  $JOB/ci/vllm_omni/protocol/realtime/audio.py:20: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop
+
+../../..$SITE_PACKAGES/torch/jit/_script.py:365: 14 warnings
+  $SITE_PACKAGES/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_norm_rotary_variants[a5]
+  $SITE_PACKAGES/torch/nn/functional.py:3006: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+    return torch.rms_norm(input, normalized_shape, weight, eps)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+--- Running Summary
+=========================== short test summary info ============================
+SKIPPED [1] tests/platforms/npu/test_minicpmo_5_5_model_state.py:38: could not import 'vllm.model_executor.models.minicpmo5_5': No module named 'vllm.model_executor.models.minicpmo5_5'
+========= 78 passed, 1 skipped, 109 deselected, 19 warnings in 46.70s ==========

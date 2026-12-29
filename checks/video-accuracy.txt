@@ -1,0 +1,22 @@
+Omni 3673fdbc43d27aaeba21ab4170ac9ab1a94e4c11
+PYTHONPATH="$JOB/c/tests/e2e/accuracy:${PYTHONPATH:-}" python3 tests/check_video.py runs/audit-a/sample-0.mp4 runs/audit-b/sample-0.mp4
+
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+[W1229 17:29:23.003124740 FunctionLoader.cpp:44] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+Probing video metadata: 20261230-012118-audit-a/sample-0.mp4
+Probing video metadata: 20261230-012550-audit-c/sample-0.mp4
+Running FFmpeg ssim comparison: 20261230-012550-audit-c/sample-0.mp4 vs 20261230-012118-audit-a/sample-0.mp4
+Running FFmpeg psnr comparison: 20261230-012550-audit-c/sample-0.mp4 vs 20261230-012118-audit-a/sample-0.mp4
+[Parsed_ssim_0 @ <address>] SSIM Y:1.000000 (inf) U:1.000000 (inf) V:1.000000 (inf) All:1.000000 (inf)
+[Parsed_psnr_0 @ <address>] PSNR y:inf u:inf v:inf average:inf min:inf max:inf
+TP4 Pro Avatar (both offline, candidate vs base) similarity metrics:
+  SSIM: value=1.000000, threshold>=1.000000, range=[0, 1], higher_is_better=True, interpretation=structural_similarity
+  PSNR: value=inf dB, threshold>=inf dB, range=[0, +inf), higher_is_better=True, interpretation=pixel_error_in_decibels
+online_video=20261230-012550-audit-c/sample-0.mp4
+offline_video=20261230-012118-audit-a/sample-0.mp4
+PASS

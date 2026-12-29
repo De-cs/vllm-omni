@@ -1,0 +1,58 @@
+{
+  "scope": "Vidu S3 Pro Avatar, one offline MP4 per request",
+  "baseline": "e9bff3bbe1213cc35a8365a66753c62be6206e45",
+  "candidate": "3673fdbc43d27aaeba21ab4170ac9ab1a94e4c11",
+  "driver": "25.6.rc3.1",
+  "cards": 4,
+  "hardware": "Ascend 950DT",
+  "per_card_GiB": 96,
+  "cann": "9.3.0.P253",
+  "python": "3.12.13",
+  "implementation": "CPython on Linux aarch64",
+  "torch": "2.13.0+cpu",
+  "torch-npu": "2.13.0.post1",
+  "triton-ascend": "3.6.0.post2",
+  "transformers": "5.19.0",
+  "diffusers": "0.42.1",
+  "cache-dit": "1.5.11",
+  "mindiesd": "3.4.1",
+  "vllm": {
+    "version": "0.36.0",
+    "target": "empty",
+    "commit": "770a0d5eab903ce8c34f7fd24334cb190dabae94",
+    "source_archive_sha256": "2bd7b71c5efe17468a286daaa12dab302369af3e3b322628ff3a759c022d94a4"
+  },
+  "vllm-ascend": {
+    "python_commit": "3f890258a62f558a234ab4d8b8c9bd4c1223eb41",
+    "native_image_version": "0.30.0.post2.dev232+ge1ee54b6c",
+    "vllm_ascend_C_sha256": "013e959f6d4a0094c71fe405a5f7225db5aceb9dab31e4c66d6a677102d77ca1",
+    "libengram_hixl_sha256": "380b7f4d8a7e8a228836345ee98747d1ed3ad2b3db495a7e9e26bb5f4f618629"
+  },
+  "versions_note": "Omni used per-tree metadata from setup.py dist_info based on the v0.36.0rc1 tag distance. Source revisions above determine the actual comparison. Ascend used the linked native components of the image and the Python sources pinned above.",
+  "inputs": {
+    "repository": "https://github.com/shengshu-ai/Vidu-S3",
+    "commit": "667b55a0358e19827cb6858dcbdc2ddb3d25f6c7",
+    "git_blobs": {
+      "assets/avatar_example_image.png": "77b7c4873eac5255aeebf112c80efda15760cac9",
+      "assets/avatar_example_audio.wav": "85682429507345cb4fc1d7174d66657a914748ad"
+    },
+    "prompt": "A woman speaks to the camera in a warmly lit room."
+  },
+  "settings": {
+    "task_type": "avatar",
+    "model_variant": "avatar-pro",
+    "backbone_precision": "bf16",
+    "refiner_precision": "int8",
+    "num_frames": 241,
+    "backbone_resolution": "512",
+    "seed": 42,
+    "batch": 1,
+    "concurrency": 1,
+    "tp": 4,
+    "enforce_eager": true,
+    "keep_models_resident": false,
+    "extra_references": 0,
+    "fps": 24
+  },
+  "scope_note": "The example portrait and audio are the upstream assets. The prompt is a fixed sentence chosen for this experiment. All results are specific to this input, checkpoint export, hardware and runtime."
+}

@@ -1,0 +1,31 @@
+pre-commit run --from-ref e9bff3bbe1213cc35a8365a66753c62be6206e45 --to-ref 3673fdbc43d27aaeba21ab4170ac9ab1a94e4c11 --show-diff-on-failure
+Exit 0. Hook outcomes only. Non-check tooling notices omitted.
+Check YAML syntax and duplicate keys...........................(no files to check)Skipped
+check for merge conflicts..........................................................Passed
+check toml.....................................................(no files to check)Skipped
+check json.....................................................(no files to check)Skipped
+check for added large files........................................................Passed
+Check security (private keys)......................................................Passed
+debug statements (python)..........................................................Passed
+fix end of files...................................................................Passed
+mixed line ending..................................................................Passed
+trim trailing whitespace...........................................................Passed
+ruff check.........................................................................Passed
+Ruff (mutable defaults and loop captures)..........................................Passed
+ruff format........................................................................Passed
+typos..............................................................................Passed
+Lint GitHub Actions workflow files.............................(no files to check)Skipped
+markdownlint-cli2..................................................................Passed
+Run mypy for Python 3.10...........................................................Passed
+Check CI test marks................................................................Passed
+Check test case imports and module-level process launches..........................Passed
+Ratchet TTS per-model branches out of serving_speech.py........(no files to check)Skipped
+Lint shell scripts.............................................(no files to check)Skipped
+Check SPDX headers.................................................................Passed
+Check source provenance............................................................Passed
+Check forbidden imports............................................................Passed
+Check forbidden API calls..........................................................Passed
+Check Python code style............................................................Passed
+Check for removed serve flags and deprecated deploy settings.......................Passed
+Validate Buildkite Pipelines...................................(no files to check)Skipped
+Suggestion.........................................................................Passed

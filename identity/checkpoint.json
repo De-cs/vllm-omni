@@ -1,0 +1,68 @@
+{
+  "avatar-pro/backbone/bf16": {
+    "weight_files": 56,
+    "total_bytes": 265616101496,
+    "metadata_sha256": {
+      "config.json": "61eb6232fc53d578a0787b77df6532508fddbd06ca231ed0746197a77d640d6e",
+      "export_manifest.json": "4d1348df4a5cfc4a500dd32c8f6ef0b39b3ab12426c3230932271cfae381be63",
+      "model.safetensors.index.json": "db92ba1dd5051e6fdf0c6e00db549c95e0c7de1cf8b389a52e9d1b6ab23d8274"
+    },
+    "config": {
+      "num_layers": 29,
+      "num_attention_heads": 32,
+      "hidden_size": 4096,
+      "gemm_backend": "bf16"
+    }
+  },
+  "refiner/avatar/quantized": {
+    "weight_files": 3,
+    "total_bytes": 16747318760,
+    "metadata_sha256": {
+      "config.json": "e4af18b160f125f128ffb7c4253bc27fab3d24d5398b1b830994144288cc22d5",
+      "export_manifest.json": "52563098fc77d287cef80296cec39e3de184574bff30fad60f4eea1af1a67339",
+      "model.safetensors.index.json": "7eddb2cb256c44f58b8303f6c48075fa78bab55dfeaa7c9b2898038ca7ff0b71"
+    },
+    "config": {
+      "num_layers": 24,
+      "num_attention_heads": 32,
+      "hidden_size": 4096,
+      "gemm_backend": "int8"
+    }
+  },
+  "lightvae": {
+    "weight_files": 1,
+    "total_bytes": 279772064,
+    "metadata_sha256": {
+      "config.json": "4f355de14bb89449cf60045420666e580fb9ff9289605c62c0565ca705fd31b4"
+    }
+  },
+  "audio_vae": {
+    "weight_files": 1,
+    "total_bytes": 522284624,
+    "metadata_sha256": {
+      "config.json": "246084a26886334d3644f50c947ec29665d29707edc9081098253ecf725d489a"
+    }
+  },
+  "local/video_vae": {
+    "weight_files": 1,
+    "total_bytes": 2818839170,
+    "metadata_sha256": {}
+  },
+  "local/text_encoder": {
+    "weight_files": 9,
+    "total_bytes": 40666951336,
+    "metadata_sha256": {
+      "config.json": "e618dc87d7200a20dd7ccf005d491f10cd8bcd5dba6aa3e4b8b50e0c1a355f27",
+      "model.safetensors.index.json": "50f536e86ccb95309dc7b2fe22cc25be950f821b6f9669ea3b38f53639ba47ea",
+      "tokenizer_config.json": "9546baec0dfefec0e29873edea9488ecde153f846e18c06ea48cb44587bf408f"
+    }
+  },
+  "local/wav2vec": {
+    "weight_files": 1,
+    "total_bytes": 377607901,
+    "metadata_sha256": {
+      "config.json": "d3ec255c063d9f95057b553b19c20135b259875834a4fe9deb218a6be25b4cf3",
+      "tokenizer_config.json": "dc790594f5bc351a4311c6624f40acd95850d4aaf2a5cb3c656c9b610720b608"
+    }
+  }
+}

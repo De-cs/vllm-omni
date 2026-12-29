@@ -1,0 +1,70 @@
+[
+  {
+    "tensors": 198,
+    "mismatches": [],
+    "per_module": {
+      "backbone": 154,
+      "refiner": 44
+    },
+    "v2": 4556,
+    "adopted": {
+      "backbone.video.raw": 609,
+      "backbone.video.none": 1189,
+      "refiner.video": 480,
+      "backbone.audio.raw": 609,
+      "backbone.audio.none": 1189,
+      "refiner.audio": 480
+    }
+  },
+  {
+    "tensors": 198,
+    "mismatches": [],
+    "per_module": {
+      "backbone": 154,
+      "refiner": 44
+    },
+    "v2": 4556,
+    "adopted": {
+      "backbone.video.raw": 609,
+      "backbone.video.none": 1189,
+      "refiner.video": 480,
+      "backbone.audio.raw": 609,
+      "backbone.audio.none": 1189,
+      "refiner.audio": 480
+    }
+  },
+  {
+    "tensors": 198,
+    "mismatches": [],
+    "per_module": {
+      "backbone": 154,
+      "refiner": 44
+    },
+    "v2": 4556,
+    "adopted": {
+      "backbone.video.raw": 609,
+      "backbone.video.none": 1189,
+      "refiner.video": 480,
+      "backbone.audio.raw": 609,
+      "backbone.audio.none": 1189,
+      "refiner.audio": 480
+    }
+  },
+  {
+    "tensors": 198,
+    "mismatches": [],
+    "per_module": {
+      "backbone": 154,
+      "refiner": 44
+    },
+    "v2": 4556,
+    "adopted": {
+      "backbone.video.raw": 609,
+      "backbone.video.none": 1189,
+      "refiner.video": 480,
+      "backbone.audio.raw": 609,
+      "backbone.audio.none": 1189,
+      "refiner.audio": 480
+    }
+  }
+]
