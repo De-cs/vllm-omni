@@ -1,0 +1,69 @@
+Omni bb7f55ade79d51c0b30b48295733223fe582f50a
+PyPI mindiesd==3.4.1
+python3 -m pytest -v --tb=short -rs tests/diffusion/models/vidu_s3/test_kernels.py -m 'core_model and npu and A5' --run-level core_model
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.13, pytest-8.4.2, pluggy-1.7.0 -- /usr/local/python3.12.13/bin/python3
+cachedir: .pytest_cache
+rootdir: $JOB/c
+configfile: pyproject.toml
+plugins: asyncio-1.1.0, mock-3.14.0, platformdirs-4.16.0, typeguard-4.7.0, hydra-core-1.3.8, xdist-3.6.1, anyio-4.16.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 79 items / 48 deselected / 31 selected
+
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-17-3-64] PASSED [  3%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-5-9-128] PASSED [  6%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_group_scales[a5-1-1-128] PASSED [  9%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_attention_noncausal[a5] PASSED [ 12%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_rounds_values_next_to_half_integer[a5] PASSED [ 16%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_int8_saturates_large_finite_activations[a5] PASSED [ 19%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_rotary_tables[a5] PASSED [ 22%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_rotary_rounds_the_sine_term_before_fma[a5] PASSED [ 25%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_unpack_preserves_signed_byte_wrapping[a5] PASSED [ 29%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_linear[a5-128-128] PASSED [ 32%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_w4a8_linear[a5-153-29] PASSED [ 35%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_routed_w4a8[a5-128] PASSED [ 38%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_pro_routed_w4a8[a5-135] PASSED [ 41%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_bf16_expert_projections[a5] PASSED [ 45%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_backbone_linear[ignored_layers-a5] PASSED [ 48%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_backbone_linear[prefix-a5] PASSED [ 51%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_refiner_converts_groupwise_weights[ignored_layers-a5] PASSED [ 54%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_refiner_converts_groupwise_weights[prefix-a5] PASSED [ 58%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_pro_mxfp8_experts[ignored_layers-a5] PASSED [ 61%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_online_pro_mxfp8_experts[prefix-a5] PASSED [ 64%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_norm_rotary_variants[a5] PASSED [ 67%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_gated_mlp_int8[a5] PASSED [ 70%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_refiner_affine[a5] PASSED [ 74%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[cache-widths0-a5] PASSED [ 77%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[cache-widths1-a5] PASSED [ 80%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[no_cache-widths0-a5] PASSED [ 83%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[no_cache-widths1-a5] PASSED [ 87%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[refiner-widths0-a5] PASSED [ 90%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_qkv[refiner-widths1-a5] PASSED [ 93%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_refiner_without_audio[a5] PASSED [ 96%]
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_qkv_fallback[a5] PASSED [100%]
+
+=============================== warnings summary ===============================
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+
+tests/diffusion/models/vidu_s3/test_kernels.py: 14 warnings
+  $SITE_PACKAGES/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_fused_norm_rotary_variants[a5]
+  $SITE_PACKAGES/torch/nn/functional.py:3006: UserWarning: Cannot create tensor with internal format while allow_internal_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:406.)
+    return torch.rms_norm(input, normalized_shape, weight, eps)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+--- Running Summary
+=============== 31 passed, 48 deselected, 18 warnings in 13.22s ================

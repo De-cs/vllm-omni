@@ -1,0 +1,839 @@
+Omni bb7f55ade79d51c0b30b48295733223fe582f50a
+PyPI mindiesd==3.4.1
+python3 -m pytest -s -v --tb=short -rs tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_sdk_compatibility tests/diffusion/models/vidu_s3/test_pipeline.py tests/platforms/npu/test_diffusion_attn_backend_selector.py --run-level core_model
+
+[W1229 19:43:16.221612790 FunctionLoader.cpp:44] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+Optional module torchcodec.decoders is installed but failed to import: Could not load this library: $SITE_PACKAGES/torchcodec/libtorchcodec_image.so
+FlashInfer kernels are disabled: flashinfer-cubin is not installed and nvcc (CUDA_HOME, CUDA_PATH, PATH or /usr/local/cuda) or ninja (PATH) is missing. Set CUDA_HOME to a CUDA toolkit and put ninja on PATH, or run `vllm download-kernels`.
+============================= test session starts ==============================
+platform linux -- Python 3.12.13, pytest-8.4.2, pluggy-1.7.0 -- /usr/local/python3.12.13/bin/python3
+cachedir: .pytest_cache
+rootdir: $JOB/c
+configfile: pyproject.toml
+plugins: asyncio-1.1.0, mock-3.14.0, platformdirs-4.16.0, typeguard-4.7.0, hydra-core-1.3.8, xdist-3.6.1, anyio-4.16.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 384 items
+
+tests/diffusion/models/vidu_s3/test_kernels.py::test_vidu_eagle_sdk_compatibility --- Running test: test_vidu_eagle_sdk_compatibility
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_backbone_selects_bf16_snapshot --- Running test: test_online_backbone_selects_bf16_snapshot
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_is_independent[False-avatar-mini] --- Running test: test_online_refiner_is_independent[False-avatar-mini]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_is_independent[False-editing-pro] --- Running test: test_online_refiner_is_independent[False-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_is_independent[True-avatar-mini] --- Running test: test_online_refiner_is_independent[True-avatar-mini]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_is_independent[True-editing-pro] --- Running test: test_online_refiner_is_independent[True-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_projection_overrides[transformer-backbone_quant_config] --- Running test: test_online_projection_overrides[transformer-backbone_quant_config]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_projection_overrides[refiner-refiner_quant_config] --- Running test: test_online_projection_overrides[refiner-refiner_quant_config]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_child_does_not_inherit_global_default --- Running test: test_online_refiner_child_does_not_inherit_global_default
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_rejects_unknown_component[backbone] --- Running test: test_online_rejects_unknown_component[backbone]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_rejects_unknown_component[vae] --- Running test: test_online_rejects_unknown_component[vae]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_rejects_unknown_component[trans] --- Running test: test_online_rejects_unknown_component[trans]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_rejects_unmatched_refiner_prefix --- Running test: test_online_rejects_unmatched_refiner_prefix
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_direct_construction_guards[False-mxfp8-Ascend A5] [W1229 19:43:32.087645800 OptionRegister.cpp:88] Warning: Current device only support allow_internal_format=False, the requested value True is invalid and has been reverted to False. (function operator())
+--- Running test: test_online_direct_construction_guards[False-mxfp8-Ascend A5]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_direct_construction_guards[True-fp8-online MXFP8] --- Running test: test_online_direct_construction_guards[True-fp8-online MXFP8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_direct_construction_guards[True-spec2-online MXFP8] --- Running test: test_online_direct_construction_guards[True-spec2-online MXFP8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_rejects_serialized_child --- Running test: test_online_rejects_serialized_child
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_requires_explicit_config --- Running test: test_online_refiner_requires_explicit_config
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_requires_int8_source[False-False-int8-Ascend A5] --- Running test: test_online_refiner_requires_int8_source[False-False-int8-Ascend A5]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_requires_int8_source[True-True-int8-online MXFP8] --- Running test: test_online_refiner_requires_int8_source[True-True-int8-online MXFP8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_online_refiner_requires_int8_source[True-False-bf16-refiner_precision] --- Running test: test_online_refiner_requires_int8_source[True-False-bf16-refiner_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_payload_valid --- Running test: test_avatar_payload_valid
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_framework_default_frames_becomes_25 --- Running test: test_avatar_framework_default_frames_becomes_25
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_payload_seed --- Running test: test_avatar_payload_seed
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_invalid_frame_counts[13-25..1441] --- Running test: test_avatar_rejects_invalid_frame_counts[13-25..1441]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_invalid_frame_counts[30-1 \\+ 12\\*N] --- Running test: test_avatar_rejects_invalid_frame_counts[30-1 \\+ 12\\*N]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_editing_payload_valid --- Running test: test_editing_payload_valid
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_editing_default_frames_cover_the_whole_source --- Running test: test_editing_default_frames_cover_the_whole_source
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_editing_rejects_a_source_shorter_than_num_frames --- Running test: test_editing_rejects_a_source_shorter_than_num_frames
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rejects_missing_media[avatar-overrides0-image_path] --- Running test: test_rejects_missing_media[avatar-overrides0-image_path]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rejects_missing_media[avatar-overrides1-audio_path] --- Running test: test_rejects_missing_media[avatar-overrides1-audio_path]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rejects_missing_media[editing-overrides2-video_path] --- Running test: test_rejects_missing_media[editing-overrides2-video_path]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rejects_missing_media[editing-overrides3-1 or 2] --- Running test: test_rejects_missing_media[editing-overrides3-1 or 2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rejects_bad_request --- Running test: test_rejects_bad_request
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_post_process[None-False] --- Running test: test_post_process[None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_post_process[48000-True] --- Running test: test_post_process[48000-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_lazy_construction --- Running test: test_pipeline_lazy_construction
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_bf16_backbone_checkpoint_selection[mini] --- Running test: test_bf16_backbone_checkpoint_selection[mini]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_bf16_backbone_checkpoint_selection[pro] --- Running test: test_bf16_backbone_checkpoint_selection[pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_unsupported_options[dtype-value0-BF16] --- Running test: test_pipeline_rejects_unsupported_options[dtype-value0-BF16]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_unsupported_options[max_num_seqs-2-does not support] --- Running test: test_pipeline_rejects_unsupported_options[max_num_seqs-2-does not support]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_unsupported_options[lora_path-/tmp/lora-does not support] --- Running test: test_pipeline_rejects_unsupported_options[lora_path-/tmp/lora-does not support]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_generic_offloading[offload0] --- Running test: test_pipeline_rejects_generic_offloading[offload0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_generic_offloading[offload1] --- Running test: test_pipeline_rejects_generic_offloading[offload1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_generic_offloading[offload2] --- Running test: test_pipeline_rejects_generic_offloading[offload2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_generic_offloading[offload3] --- Running test: test_pipeline_rejects_generic_offloading[offload3]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_text_encoder_device_with_tensor_parallelism --- Running test: test_pipeline_rejects_text_encoder_device_with_tensor_parallelism
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_a_task_type_that_does_not_match_the_variant --- Running test: test_pipeline_rejects_a_task_type_that_does_not_match_the_variant
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-pro-parallel0-tensor_parallel_size=4] --- Running test: test_pipeline_rejects_parallel_layouts[editing-pro-parallel0-tensor_parallel_size=4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-pro-parallel1-tensor_parallel_size=4] --- Running test: test_pipeline_rejects_parallel_layouts[editing-pro-parallel1-tensor_parallel_size=4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel2-sequence group] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel2-sequence group]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel3-sequence group] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel3-sequence group]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel4-ulysses_degree only] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel4-ulysses_degree only]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel5-1, 2, 4 or 8] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel5-1, 2, 4 or 8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel6-1, 2, 4 or 8] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel6-1, 2, 4 or 8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel7-vae_patch_parallel_size] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel7-vae_patch_parallel_size]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-mini-parallel8-vae_patch_parallel_size] --- Running test: test_pipeline_rejects_parallel_layouts[editing-mini-parallel8-vae_patch_parallel_size]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[avatar-mini-parallel9-vae_patch_parallel_size] --- Running test: test_pipeline_rejects_parallel_layouts[avatar-mini-parallel9-vae_patch_parallel_size]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[editing-pro-parallel10-leave vae_patch_parallel_size at 1] --- Running test: test_pipeline_rejects_parallel_layouts[editing-pro-parallel10-leave vae_patch_parallel_size at 1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_parallel_layouts[avatar-pro-parallel11-leave vae_patch_parallel_size at 1] --- Running test: test_pipeline_rejects_parallel_layouts[avatar-pro-parallel11-leave vae_patch_parallel_size at 1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel0] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel1] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel2] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel3] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel3]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel4] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel5] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-mini-parallel5]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[editing-pro-parallel6] --- Running test: test_pipeline_accepts_supported_parallel_layouts[editing-pro-parallel6]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel7] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel7]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel8] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel9] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel9]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel10] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel10]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel11] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-mini-parallel11]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_accepts_supported_parallel_layouts[avatar-pro-parallel12] --- Running test: test_pipeline_accepts_supported_parallel_layouts[avatar-pro-parallel12]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_fused_moe_fails_before_checkpoint_access[vllm_ascend-False-ValueError-pre-routed local weights] --- Running test: test_pro_fused_moe_fails_before_checkpoint_access[vllm_ascend-False-ValueError-pre-routed local weights]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_fused_moe_fails_before_checkpoint_access[mindiesd-False-ImportError-GELU] --- Running test: test_pro_fused_moe_fails_before_checkpoint_access[mindiesd-False-ImportError-GELU]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_fused_moe_fails_before_checkpoint_access[mindiesd-True-RuntimeError-GELU] --- Running test: test_pro_fused_moe_fails_before_checkpoint_access[mindiesd-True-RuntimeError-GELU]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[tp-None-False-avatar-pro] --- Running test: test_pro_moe_keeps_tp4_attention[tp-None-False-avatar-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[tp-None-False-editing-pro] --- Running test: test_pro_moe_keeps_tp4_attention[tp-None-False-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[tp-fused-True-avatar-pro] --- Running test: test_pro_moe_keeps_tp4_attention[tp-fused-True-avatar-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[tp-fused-True-editing-pro] --- Running test: test_pro_moe_keeps_tp4_attention[tp-fused-True-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[ep-None-True-avatar-pro] --- Running test: test_pro_moe_keeps_tp4_attention[ep-None-True-avatar-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[ep-None-True-editing-pro] --- Running test: test_pro_moe_keeps_tp4_attention[ep-None-True-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[ep-fused-True-avatar-pro] --- Running test: test_pro_moe_keeps_tp4_attention[ep-fused-True-avatar-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_keeps_tp4_attention[ep-fused-True-editing-pro] --- Running test: test_pro_moe_keeps_tp4_attention[ep-fused-True-editing-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[bf16-a2-tp] --- Running test: test_pro_moe_precision_by_device[bf16-a2-tp]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[bf16-a2-ep] --- Running test: test_pro_moe_precision_by_device[bf16-a2-ep]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[bf16-a5-tp] --- Running test: test_pro_moe_precision_by_device[bf16-a5-tp]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[bf16-a5-ep] --- Running test: test_pro_moe_precision_by_device[bf16-a5-ep]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[mxfp8-a2-tp] --- Running test: test_pro_moe_precision_by_device[mxfp8-a2-tp]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[mxfp8-a2-ep] --- Running test: test_pro_moe_precision_by_device[mxfp8-a2-ep]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[mxfp8-a5-tp] --- Running test: test_pro_moe_precision_by_device[mxfp8-a5-tp]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_precision_by_device[mxfp8-a5-ep] --- Running test: test_pro_moe_precision_by_device[mxfp8-a5-ep]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_rejects_incompatible_backend[avatar-mini-settings0-only supported by Pro] --- Running test: test_pro_moe_rejects_incompatible_backend[avatar-mini-settings0-only supported by Pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_rejects_incompatible_backend[avatar-pro-settings1-moe_backend] --- Running test: test_pro_moe_rejects_incompatible_backend[avatar-pro-settings1-moe_backend]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_rejects_incompatible_backend[avatar-pro-settings2-EP requires] --- Running test: test_pro_moe_rejects_incompatible_backend[avatar-pro-settings2-EP requires]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_moe_rejects_incompatible_backend[editing-pro-settings3-requires backbone_precision] --- Running test: test_pro_moe_rejects_incompatible_backend[editing-pro-settings3-requires backbone_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_ep_rejects_incompatible_config[avatar-mini-ep-bf16-only supported by Pro] --- Running test: test_pro_ep_rejects_incompatible_config[avatar-mini-ep-bf16-only supported by Pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_ep_rejects_incompatible_config[editing-pro-ep-w4a8-requires backbone_precision] --- Running test: test_pro_ep_rejects_incompatible_config[editing-pro-ep-w4a8-requires backbone_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pro_ep_rejects_incompatible_config[avatar-pro-invalid-bf16-moe_parallel_mode] --- Running test: test_pro_ep_rejects_incompatible_config[avatar-pro-invalid-bf16-moe_parallel_mode]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_missing_editing_input_is_a_client_error --- Running test: test_missing_editing_input_is_a_client_error
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rank_zero_conditioning_runs_once --- Running test: test_rank_zero_conditioning_runs_once
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rank_zero_failure_reaches_the_other_ranks_as_a_client_error --- Running test: test_rank_zero_failure_reaches_the_other_ranks_as_a_client_error
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rank_zero_failure_without_a_client_error_is_a_runtime_error --- Running test: test_rank_zero_failure_without_a_client_error_is_a_runtime_error
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_model_root_uses_a_local_snapshot_without_downloading --- Running test: test_model_root_uses_a_local_snapshot_without_downloading
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_model_root_downloads_only_the_requested_partition[editing-mini-expected0-audio_vae/*] --- Running test: test_model_root_downloads_only_the_requested_partition[editing-mini-expected0-audio_vae/*]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_model_root_downloads_only_the_requested_partition[avatar-pro-expected1-editing-pro/*] --- Running test: test_model_root_downloads_only_the_requested_partition[avatar-pro-expected1-editing-pro/*]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_builds_from_a_hub_repository --- Running test: test_pipeline_builds_from_a_hub_repository
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_invalid_model_variant_fails_before_hub_download --- Running test: test_invalid_model_variant_fails_before_hub_download
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_wan_vae_falls_back_to_the_upstream_repository --- Running test: test_wan_vae_falls_back_to_the_upstream_repository
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_wan_vae_prefers_the_snapshot_copy --- Running test: test_wan_vae_prefers_the_snapshot_copy
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_text_encoder_prefers_the_snapshot_copy --- Running test: test_text_encoder_prefers_the_snapshot_copy
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_text_encoder_falls_back_to_the_hugging_face_snapshot --- Running test: test_text_encoder_falls_back_to_the_hugging_face_snapshot
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_editing_encodes_media_at_backbone_area --- Running test: test_editing_encodes_media_at_backbone_area
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_repeated_avatar_request_encodes_its_prompt_portrait_and_soundtrack_once --- Running test: test_a_repeated_avatar_request_encodes_its_prompt_portrait_and_soundtrack_once
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_gpu_device_and_collective_helpers_support_cuda_and_musa --- Running test: test_gpu_device_and_collective_helpers_support_cuda_and_musa
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_rope_accepts_musa_device_and_rejects_cpu --- Running test: test_rope_accepts_musa_device_and_rejects_cpu
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability0-8192-4096-64-expected0-expected_musa0] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability0-8192-4096-64-expected0-expected_musa0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability1-64-4096-64-expected1-expected_musa1] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability1-64-4096-64-expected1-expected_musa1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability2-511-4096-64-expected2-expected_musa2] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability2-511-4096-64-expected2-expected_musa2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability3-512-4096-64-expected3-expected_musa3] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability3-512-4096-64-expected3-expected_musa3]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability4-1728-4095-64-expected4-expected_musa4] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability4-1728-4095-64-expected4-expected_musa4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability5-1728-12288-64-expected5-expected_musa5] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability5-1728-12288-64-expected5-expected_musa5]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability6-4096-512-64-expected6-expected_musa6] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability6-4096-512-64-expected6-expected_musa6]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability7-2048-4096-64-expected7-expected_musa7] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability7-2048-4096-64-expected7-expected_musa7]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability8-8192-4096-64-expected8-expected_musa8] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability8-8192-4096-64-expected8-expected_musa8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability9-2048-21760-128-expected9-expected_musa9] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability9-2048-21760-128-expected9-expected_musa9]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability10-2048-4096-32-expected10-expected_musa10] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability10-2048-4096-32-expected10-expected_musa10]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability11-64-4096-64-expected11-expected_musa11] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability11-64-4096-64-expected11-expected_musa11]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability12-1728-12288-64-expected12-expected_musa12] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability12-1728-12288-64-expected12-expected_musa12]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[True-capability13-8192-4096-64-expected13-expected_musa13] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[True-capability13-8192-4096-64-expected13-expected_musa13]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[False-capability14-8192-4096-64-expected14-expected_musa14] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[False-capability14-8192-4096-64-expected14-expected_musa14]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_tile_follows_the_product_size_and_the_card[False-capability15-9216-21760-64-expected15-expected_musa15] --- Running test: test_int8_tile_follows_the_product_size_and_the_card[False-capability15-9216-21760-64-expected15-expected_musa15]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_int8_tile_keeps_small_groups_on_musa_fallback --- Running test: test_vidu_int8_tile_keeps_small_groups_on_musa_fallback
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_editing_probe_and_load_video_fallback_to_pyav_without_ffmpeg --- Running test: test_editing_probe_and_load_video_fallback_to_pyav_without_ffmpeg
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_t5_gemma_attention_cpu_falls_back_to_forward_native --- Running test: test_t5_gemma_attention_cpu_falls_back_to_forward_native
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_validate_export_accepts_gemm_backend_metadata --- Running test: test_validate_export_accepts_gemm_backend_metadata
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_follows_the_variant[avatar-mini-None-None] --- Running test: test_residency_default_follows_the_variant[avatar-mini-None-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_follows_the_variant[avatar-pro-parallel1-False] --- Running test: test_residency_default_follows_the_variant[avatar-pro-parallel1-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_a_non_boolean_residency_option --- Running test: test_pipeline_rejects_a_non_boolean_residency_option
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_resident_stage_model_is_built_once_and_reset_for_each_use[vae-backbone] --- Running test: test_a_resident_stage_model_is_built_once_and_reset_for_each_use[vae-backbone]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_resident_stage_model_is_built_once_and_reset_for_each_use[backbone-refiner] --- Running test: test_a_resident_stage_model_is_built_once_and_reset_for_each_use[backbone-refiner]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_resident_stage_model_is_built_once_and_reset_for_each_use[refiner-vae] --- Running test: test_a_resident_stage_model_is_built_once_and_reset_for_each_use[refiner-vae]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_stage_models_are_rebuilt_without_residency --- Running test: test_stage_models_are_rebuilt_without_residency
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error0-True-False] --- Running test: test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error0-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error1-True-False] --- Running test: test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error1-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error2-False-True] --- Running test: test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error2-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error3-True-True] --- Running test: test_a_failed_request_drops_resident_models_and_out_of_memory_ends_default_residency[error3-True-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failure_before_any_stage_keeps_resident_models_unless_memory_ran_out[error0-True] --- Running test: test_a_failure_before_any_stage_keeps_resident_models_unless_memory_ran_out[error0-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_failure_before_any_stage_keeps_resident_models_unless_memory_ran_out[error1-False] --- Running test: test_a_failure_before_any_stage_keeps_resident_models_unless_memory_ran_out[error1-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_stage_model_syncs_single_rank_oom_across_ranks --- Running test: test_stage_model_syncs_single_rank_oom_across_ranks
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[1-0-True-cuda] --- Running test: test_residency_default_needs_room_on_every_rank[1-0-True-cuda]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[1-0-True-musa] --- Running test: test_residency_default_needs_room_on_every_rank[1-0-True-musa]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[1-0-True-npu] --- Running test: test_residency_default_needs_room_on_every_rank[1-0-True-npu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-1-True-cuda] --- Running test: test_residency_default_needs_room_on_every_rank[4-1-True-cuda]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-1-True-musa] --- Running test: test_residency_default_needs_room_on_every_rank[4-1-True-musa]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-1-True-npu] --- Running test: test_residency_default_needs_room_on_every_rank[4-1-True-npu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-0-False-cuda] --- Running test: test_residency_default_needs_room_on_every_rank[4-0-False-cuda]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-0-False-musa] --- Running test: test_residency_default_needs_room_on_every_rank[4-0-False-musa]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_needs_room_on_every_rank[4-0-False-npu] --- Running test: test_residency_default_needs_room_on_every_rank[4-0-False-npu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_rank_that_cannot_measure_its_room_still_votes[measurement] --- Running test: test_a_rank_that_cannot_measure_its_room_still_votes[measurement]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_a_rank_that_cannot_measure_its_room_still_votes[hub-download] --- Running test: test_a_rank_that_cannot_measure_its_room_still_votes[hub-download]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_residency_default_skips_the_collective_off_accelerators --- Running test: test_residency_default_skips_the_collective_off_accelerators
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_default_residency_is_agreed_on_the_first_request --- Running test: test_default_residency_is_agreed_on_the_first_request
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[cuda-25-True] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[cuda-25-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[cuda-24-False] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[cuda-24-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[musa-25-True] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[musa-25-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[musa-24-False] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[musa-24-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[npu-25-True] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[npu-25-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[npu-24-False] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[npu-24-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_models_fit_resident_compares_free_memory_with_the_weights[cpu-25-False] --- Running test: test_models_fit_resident_compares_free_memory_with_the_weights[cpu-25-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_an_encoder_failure_on_the_output_rank_waits_for_the_last_collective --- Running test: test_an_encoder_failure_on_the_output_rank_waits_for_the_last_collective
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_an_encoder_that_fails_to_start_waits_for_the_last_collective[True] --- Running test: test_an_encoder_that_fails_to_start_waits_for_the_last_collective[True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_an_encoder_that_fails_to_start_waits_for_the_last_collective[False] --- Running test: test_an_encoder_that_fails_to_start_waits_for_the_last_collective[False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_conditioning_cache_keeps_recent_results_per_kind --- Running test: test_conditioning_cache_keeps_recent_results_per_kind
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_conditioning_cache_of_size_zero_keeps_nothing --- Running test: test_conditioning_cache_of_size_zero_keeps_nothing
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_conditioning_cache_size_default_follows_the_variant[avatar-mini-None-4] --- Running test: test_conditioning_cache_size_default_follows_the_variant[avatar-mini-None-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_conditioning_cache_size_default_follows_the_variant[avatar-pro-parallel1-0] --- Running test: test_conditioning_cache_size_default_follows_the_variant[avatar-pro-parallel1-0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_an_invalid_conditioning_cache_size[-1] --- Running test: test_pipeline_rejects_an_invalid_conditioning_cache_size[-1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_an_invalid_conditioning_cache_size[True] --- Running test: test_pipeline_rejects_an_invalid_conditioning_cache_size[True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_rejects_an_invalid_conditioning_cache_size[4] --- Running test: test_pipeline_rejects_an_invalid_conditioning_cache_size[4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_payload_carries_one_digest_per_media_input --- Running test: test_payload_carries_one_digest_per_media_input
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_an_inline_image_digest_follows_its_pixels --- Running test: test_an_inline_image_digest_follows_its_pixels
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_offline_mp4_uses_chunked_encoder[cuda-avatar-mini] --- Running test: test_offline_mp4_uses_chunked_encoder[cuda-avatar-mini]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_offline_mp4_uses_chunked_encoder[npu-editing-mini] --- Running test: test_offline_mp4_uses_chunked_encoder[npu-editing-mini]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_offline_mp4_uses_chunked_encoder[npu-avatar-pro] --- Running test: test_offline_mp4_uses_chunked_encoder[npu-avatar-pro]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_default_attention_backend_metadata --- Running test: test_vidu_s3_default_attention_backend_metadata
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_attention_layers_use_unified_attention --- Running test: test_vidu_s3_attention_layers_use_unified_attention
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_uses_shared_attention_and_accepts_attention_config --- Running test: test_vidu_s3_npu_uses_shared_attention_and_accepts_attention_config
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_lazy_loaders_propagate_diffusion_config --- Running test: test_vidu_s3_lazy_loaders_propagate_diffusion_config
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_cuda_graph_clone_preserves_namedtuple_and_accepts_callable --- Running test: test_cuda_graph_clone_preserves_namedtuple_and_accepts_callable
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_attention_replicated_audio_and_static_kv_match_dynamic --- Running test: test_avatar_attention_replicated_audio_and_static_kv_match_dynamic
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_cuda_graph_pipeline_flags --- Running test: test_avatar_cuda_graph_pipeline_flags
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_attention_replicated_audio_matches_single_rank --- Running test: test_refiner_attention_replicated_audio_matches_single_rank
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_graph_pipeline_flags_and_residency --- Running test: test_refiner_graph_pipeline_flags_and_residency
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-w4a8-True-64-auto-True-resident-expected_events0] --- Running test: test_realtime_backbone_gemm_policy[pro-w4a8-True-64-auto-True-resident-expected_events0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-w4a8-True-63-auto-True-cpu_offload-expected_events1] --- Running test: test_realtime_backbone_gemm_policy[pro-w4a8-True-63-auto-True-cpu_offload-expected_events1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-w4a8-True-80-cpu_offload-True-cpu_offload-expected_events2] --- Running test: test_realtime_backbone_gemm_policy[pro-w4a8-True-80-cpu_offload-True-cpu_offload-expected_events2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-w4a8-True-80-resident-False-resident-expected_events3] --- Running test: test_realtime_backbone_gemm_policy[pro-w4a8-True-80-resident-False-resident-expected_events3]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-w4a8-False-80-resident-True-resident-expected_events4] --- Running test: test_realtime_backbone_gemm_policy[pro-w4a8-False-80-resident-True-resident-expected_events4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[pro-bf16-True-80-resident-True-resident-expected_events5] --- Running test: test_realtime_backbone_gemm_policy[pro-bf16-True-80-resident-True-resident-expected_events5]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_realtime_backbone_gemm_policy[mini-int8-True-80-resident-True-resident-expected_events6] --- Running test: test_realtime_backbone_gemm_policy[mini-int8-True-80-resident-True-resident-expected_events6]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_offline_expert_expansion_requires_explicit_residency[auto] --- Running test: test_offline_expert_expansion_requires_explicit_residency[auto]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_offline_expert_expansion_requires_explicit_residency[resident] --- Running test: test_offline_expert_expansion_requires_explicit_residency[resident]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_autotune_is_local_to_cuda_pro[mini-True] --- Running test: test_refiner_autotune_is_local_to_cuda_pro[mini-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_autotune_is_local_to_cuda_pro[pro-False] --- Running test: test_refiner_autotune_is_local_to_cuda_pro[pro-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_autotune_is_local_to_cuda_pro[mini-False] --- Running test: test_refiner_autotune_is_local_to_cuda_pro[mini-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_refiner_autotune_is_local_to_cuda_pro[pro-True] --- Running test: test_refiner_autotune_is_local_to_cuda_pro[pro-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_int8_linear_enable_fp8_linear_and_validation --- Running test: test_int8_linear_enable_fp8_linear_and_validation
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_sm90_int8_dispatch_guards_and_scale_cache --- Running test: test_sm90_int8_dispatch_guards_and_scale_cache
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-bf16-int8-all-backbone_precision] --- Running test: test_fp8_linear_checkpoint_precision[mini-bf16-int8-all-backbone_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-int8-bf16-all-refiner_precision] --- Running test: test_fp8_linear_checkpoint_precision[mini-int8-bf16-all-refiner_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-int8-bf16-refiner-refiner_precision] --- Running test: test_fp8_linear_checkpoint_precision[mini-int8-bf16-refiner-refiner_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[pro-w4a8-int8-all-backbone_precision] --- Running test: test_fp8_linear_checkpoint_precision[pro-w4a8-int8-all-backbone_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[pro-bf16-int8-all-backbone_precision] --- Running test: test_fp8_linear_checkpoint_precision[pro-bf16-int8-all-backbone_precision]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-int8-int8-all-None] --- Running test: test_fp8_linear_checkpoint_precision[mini-int8-int8-all-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-bf16-int8-refiner-None] --- Running test: test_fp8_linear_checkpoint_precision[mini-bf16-int8-refiner-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[pro-w4a8-int8-refiner-None] --- Running test: test_fp8_linear_checkpoint_precision[pro-w4a8-int8-refiner-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_fp8_linear_checkpoint_precision[mini-bf16-bf16-off-None] --- Running test: test_fp8_linear_checkpoint_precision[mini-bf16-bf16-off-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_fp8_linear_and_sm90_int8_config_validation --- Running test: test_vidu_s3_fp8_linear_and_sm90_int8_config_validation
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_dac_dilated_cpu_conv_matches_reference --- Running test: test_dac_dilated_cpu_conv_matches_reference
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_stays_off_gpu_until_audio_encoding --- Running test: test_avatar_audio_vae_stays_off_gpu_until_audio_encoding
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_startup_budget[0-4-expected0] --- Running test: test_avatar_dac_startup_budget[0-4-expected0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_startup_budget[0-5-expected1] --- Running test: test_avatar_dac_startup_budget[0-5-expected1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_startup_budget[0-1-expected2] --- Running test: test_avatar_dac_startup_budget[0-1-expected2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_startup_budget[1-4-expected3] --- Running test: test_avatar_dac_startup_budget[1-4-expected3]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_startup_budget[1-2-expected4] --- Running test: test_avatar_dac_startup_budget[1-2-expected4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_load_retries_only_accelerator_oom[oom] --- Running test: test_avatar_dac_load_retries_only_accelerator_oom[oom]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_load_retries_only_accelerator_oom[other] --- Running test: test_avatar_dac_load_retries_only_accelerator_oom[other]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_load_retries_only_accelerator_oom[retry] --- Running test: test_avatar_dac_load_retries_only_accelerator_oom[retry]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[head] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[head]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[chunk] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[chunk]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[speech] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[speech]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[mismatch] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[mismatch]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[other] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[other]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_encode_retries_only_accelerator_oom[retry] --- Running test: test_avatar_dac_encode_retries_only_accelerator_oom[retry]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_cpu_oom_propagates --- Running test: test_avatar_dac_cpu_oom_propagates
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_a5_dac_config[None-avatar-mini-1] --- Running test: test_avatar_a5_dac_config[None-avatar-mini-1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_a5_dac_config[None-avatar-pro-4] --- Running test: test_avatar_a5_dac_config[None-avatar-pro-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_a5_dac_config[cpu-avatar-mini-1] --- Running test: test_avatar_a5_dac_config[cpu-avatar-mini-1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_a5_dac_config[cpu-avatar-pro-4] --- Running test: test_avatar_a5_dac_config[cpu-avatar-pro-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_explicit_dac_device_overrides_a5_default --- Running test: test_avatar_explicit_dac_device_overrides_a5_default
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_removed_enable_a5_dac[False-None] --- Running test: test_avatar_rejects_removed_enable_a5_dac[False-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_removed_enable_a5_dac[True-None] --- Running test: test_avatar_rejects_removed_enable_a5_dac[True-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_removed_enable_a5_dac[false-None] --- Running test: test_avatar_rejects_removed_enable_a5_dac[false-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_removed_enable_a5_dac[None-None] --- Running test: test_avatar_rejects_removed_enable_a5_dac[None-None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_rejects_removed_enable_a5_dac[False-cpu] --- Running test: test_avatar_rejects_removed_enable_a5_dac[False-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B4-False-False] --- Running test: test_avatar_910b_dac_default[Ascend910B4-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B4-False-True] --- Running test: test_avatar_910b_dac_default[Ascend910B4-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B4-True-False] --- Running test: test_avatar_910b_dac_default[Ascend910B4-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B4-True-True] --- Running test: test_avatar_910b_dac_default[Ascend910B4-True-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B2-False-False] --- Running test: test_avatar_910b_dac_default[Ascend910B2-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B2-False-True] --- Running test: test_avatar_910b_dac_default[Ascend910B2-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B2-True-False] --- Running test: test_avatar_910b_dac_default[Ascend910B2-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_910b_dac_default[Ascend910B2-True-True] --- Running test: test_avatar_910b_dac_default[Ascend910B2-True-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_staged_dac_does_not_retry_speech_oom --- Running test: test_avatar_staged_dac_does_not_retry_speech_oom
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_dac_device_config --- Running test: test_avatar_dac_device_config
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-npu-0-None-te] --- Running test: test_resolve_avatar_dac_device[npu-0-npu-0-None-te]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-npu-1-None-te] --- Running test: test_resolve_avatar_dac_device[npu-0-npu-1-None-te]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-cpu-None-None-cpu] --- Running test: test_resolve_avatar_dac_device[npu-0-cpu-None-None-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-npu-0-dac_override3-override] --- Running test: test_resolve_avatar_dac_device[npu-0-npu-0-dac_override3-override]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-npu-1-dac_override4-cpu] --- Running test: test_resolve_avatar_dac_device[npu-0-npu-1-dac_override4-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[cuda-0-cuda-0-None-cpu] --- Running test: test_resolve_avatar_dac_device[cuda-0-cuda-0-None-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[cuda-0-cuda-1-None-te] --- Running test: test_resolve_avatar_dac_device[cuda-0-cuda-1-None-te]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[cuda-0-cuda-0-dac_override7-override] --- Running test: test_resolve_avatar_dac_device[cuda-0-cuda-0-dac_override7-override]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[cuda-0-cuda-1-dac_override8-cpu] --- Running test: test_resolve_avatar_dac_device[cuda-0-cuda-1-dac_override8-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[musa-0-musa-1-None-te] --- Running test: test_resolve_avatar_dac_device[musa-0-musa-1-None-te]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[musa-1-npu-1-None-cpu] --- Running test: test_resolve_avatar_dac_device[musa-1-npu-1-None-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_resolve_avatar_dac_device[npu-0-cuda-0-None-cpu] --- Running test: test_resolve_avatar_dac_device[npu-0-cuda-0-None-cpu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_npu_int8_dispatch[Ascend910B4-True] --- Running test: test_npu_int8_dispatch[Ascend910B4-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_npu_int8_dispatch[Ascend910B2-True] --- Running test: test_npu_int8_dispatch[Ascend910B2-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_npu_int8_dispatch[Ascend950DT-False] --- Running test: test_npu_int8_dispatch[Ascend950DT-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_npu_int8_dispatch[Ascend910_9391-False] --- Running test: test_npu_int8_dispatch[Ascend910_9391-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_checks_headroom[0-False] --- Running test: test_avatar_audio_vae_checks_headroom[0-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_checks_headroom[None-False] --- Running test: test_avatar_audio_vae_checks_headroom[None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_checks_headroom[111-False] --- Running test: test_avatar_audio_vae_checks_headroom[111-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_checks_headroom[112-True] --- Running test: test_avatar_audio_vae_checks_headroom[112-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_retries_only_staged_oom[transfer] --- Running test: test_avatar_audio_vae_retries_only_staged_oom[transfer]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_retries_only_staged_oom[retry] --- Running test: test_avatar_audio_vae_retries_only_staged_oom[retry]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_retries_only_staged_oom[other] --- Running test: test_avatar_audio_vae_retries_only_staged_oom[other]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_audio_vae_staging_serializes_concurrent_calls --- Running test: test_avatar_audio_vae_staging_serializes_concurrent_calls
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_watermark_frames_matches_reference_and_accepts_inference_tensors --- Running test: test_watermark_frames_matches_reference_and_accepts_inference_tensors
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_cpu_refiner_affine_fallback_matches_formula --- Running test: test_cpu_refiner_affine_fallback_matches_formula
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_dac_audio_vae_encode_disables_miopen_on_rocm[rocm] --- Running test: test_dac_audio_vae_encode_disables_miopen_on_rocm[rocm]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_dac_audio_vae_encode_disables_miopen_on_rocm[non_rocm] --- Running test: test_dac_audio_vae_encode_disables_miopen_on_rocm[non_rocm]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel0-1-False] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel0-1-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel1-2-False] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel1-2-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel2-2-True] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel2-2-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[editing-mini-parallel3-4-True] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[editing-mini-parallel3-4-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel4-8-True] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-mini-parallel4-8-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-pro-parallel5-4-True] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[avatar-pro-parallel5-4-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_selects_parallel_group_for_mini_and_pro[editing-pro-parallel6-4-True] --- Running test: test_load_vae_selects_parallel_group_for_mini_and_pro[editing-pro-parallel6-4-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_pipeline_opts_out_of_the_registry_vae_patch_parallel_warning --- Running test: test_pipeline_opts_out_of_the_registry_vae_patch_parallel_warning
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-2] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-4] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-8] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw0-8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-2] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-4] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-8] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw1-8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-2] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-4] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-4]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-8] --- Running test: test_vidu_s3_vae_spatial_sharding_matches_single_rank[pixel_hw2-8]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_video_encode_tile_path_per_rank_count[1-encode_tiles] --- Running test: test_vidu_s3_video_encode_tile_path_per_rank_count[1-encode_tiles]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_video_encode_tile_path_per_rank_count[2-encode_tiles] --- Running test: test_vidu_s3_video_encode_tile_path_per_rank_count[2-encode_tiles]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_video_encode_tile_path_per_rank_count[4-encode_tile] --- Running test: test_vidu_s3_video_encode_tile_path_per_rank_count[4-encode_tile]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_video_encode_tile_path_per_rank_count[8-encode_tile] --- Running test: test_vidu_s3_video_encode_tile_path_per_rank_count[8-encode_tile]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_mini_ulysses8_short_caption_and_kv_spec --- Running test: test_vidu_s3_mini_ulysses8_short_caption_and_kv_spec
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_preserves_audio_and_handles_split_boundary[0-4-0] --- Running test: test_avatar_selector_preserves_audio_and_handles_split_boundary[0-4-0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_preserves_audio_and_handles_split_boundary[1-4-1] --- Running test: test_avatar_selector_preserves_audio_and_handles_split_boundary[1-4-1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_preserves_audio_and_handles_split_boundary[0-3-expected2] --- Running test: test_avatar_selector_preserves_audio_and_handles_split_boundary[0-3-expected2]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_preserves_audio_and_handles_split_boundary[2-3-1] --- Running test: test_avatar_selector_preserves_audio_and_handles_split_boundary[2-3-1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_block_output_bytes[0] --- Running test: test_avatar_selector_block_output_bytes[0]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_selector_block_output_bytes[1] --- Running test: test_avatar_selector_block_output_bytes[1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[None-channels_last-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[None-channels_last-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[False-channels_last-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[False-channels_last-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-off-off] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-off-off]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-off-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-off-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-off] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-off]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-lossless] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-lossless]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-lossless-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-lossless-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_explicit_opt_in_and_component_switches[True-channels_last-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_vae_convolutions_preserve_temporal_context[False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_vae_convolutions_preserve_temporal_context[False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_vae_convolutions_preserve_temporal_context[True] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_vae_convolutions_preserve_temporal_context[True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_conv_out_preserves_verified_padding[False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_conv_out_preserves_verified_padding[False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_conv_out_preserves_verified_padding[True] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_conv_out_preserves_verified_padding[True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_rollback_is_component_local[encoder] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_rollback_is_component_local[encoder]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_rollback_is_component_local[decoder] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_rollback_is_component_local[decoder]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_default_disabled_and_warns_for_unsupported_variant There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_default_disabled_and_warns_for_unsupported_variant
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_avatar_npu_vae_registered_provider_takes_precedence There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_avatar_npu_vae_registered_provider_takes_precedence
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_applies_configured_vae_fast_paths[lossless-lossless] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_applies_configured_vae_fast_paths[lossless-lossless]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_applies_configured_vae_fast_paths[channels_last-off] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_applies_configured_vae_fast_paths[channels_last-off]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_applies_configured_vae_fast_paths[off-channels_last] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_applies_configured_vae_fast_paths[off-channels_last]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_applies_configured_vae_fast_paths[off-off] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_applies_configured_vae_fast_paths[off-off]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_skips_fast_path_on_unsupported_platform[npu] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_skips_fast_path_on_unsupported_platform[npu]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_skips_fast_path_on_unsupported_platform[rocm] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_skips_fast_path_on_unsupported_platform[rocm]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-False-1-None-False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-False-1-None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-True-1-None-False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-True-1-None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-4-None-False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-4-None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-4-True-True] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-4-True-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-True-1-None-False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-True-1-None-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-True-1-True-True] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-pro-True-1-True-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-1-False-False] There are modules in OmniAutoencoderKLWan that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+--- Running test: test_load_vae_keeps_fast_path_opt_in_for_pro_and_realtime[editing-mini-False-1-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_enable_vae_fast_path_rejects_non_bool[true] --- Running test: test_enable_vae_fast_path_rejects_non_bool[true]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_enable_vae_fast_path_rejects_non_bool[1] --- Running test: test_enable_vae_fast_path_rejects_non_bool[1]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_enable_vae_fast_path_rejects_non_bool[None] --- Running test: test_enable_vae_fast_path_rejects_non_bool[None]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[load_weights-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[forward-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[prepare_encode-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[encode_prompt-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[denoise_step-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-True-True-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-True-True-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-True-False-True] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-True-False-True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-False-False-False] --- Running test: test_vidu_s3_npu_runtime_patches_scope_and_restore_settings[post_decode-False-False-False]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_dac_audio_vae_loads_legacy_and_parametrized_weight_norm --- Running test: test_dac_audio_vae_loads_legacy_and_parametrized_weight_norm
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_frames_to_host_rgb_rounds_to_nearest_uint8 --- Running test: test_frames_to_host_rgb_rounds_to_nearest_uint8
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_backbone_blocks_precompute_adaln[True] --- Running test: test_backbone_blocks_precompute_adaln[True]
+PASSED
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_backbone_blocks_precompute_adaln[False] --- Running test: test_backbone_blocks_precompute_adaln[False]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN-True] --- Running test: test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN-True]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN_HUB-True] --- Running test: test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN_HUB-True]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN_3_HUB-True] --- Running test: test_eager_mindiesd_import_scoped_to_mindiesd_backends[FLASH_ATTN_3_HUB-True]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_eager_mindiesd_import_scoped_to_mindiesd_backends[RAINFUSION_ATTN-True] --- Running test: test_eager_mindiesd_import_scoped_to_mindiesd_backends[RAINFUSION_ATTN-True]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_eager_mindiesd_import_scoped_to_mindiesd_backends[TORCH_SDPA-False] --- Running test: test_eager_mindiesd_import_scoped_to_mindiesd_backends[TORCH_SDPA-False]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_explicit_flash_attn_without_mindiesd_still_resolves --- Running test: test_explicit_flash_attn_without_mindiesd_still_resolves
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_default_backend_prefers_flash_attn_when_mindiesd_available --- Running test: test_default_backend_prefers_flash_attn_when_mindiesd_available
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_default_backend_falls_back_to_sdpa_without_mindiesd --- Running test: test_default_backend_falls_back_to_sdpa_without_mindiesd
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_default_backend_skips_mindiesd_and_uses_sdpa_on_310p --- Running test: test_default_backend_skips_mindiesd_and_uses_sdpa_on_310p
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_vidu_s3_role_default_on_npu_respects_310p_fallback[True-SDPA] --- Running test: test_vidu_s3_role_default_on_npu_respects_310p_fallback[True-SDPA]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_vidu_s3_role_default_on_npu_respects_310p_fallback[False-FLASH_ATTN] --- Running test: test_vidu_s3_role_default_on_npu_respects_310p_fallback[False-FLASH_ATTN]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_supports_diffusion_dense_flash_attention_tracks_mindiesd_on_non_310p[False] --- Running test: test_supports_diffusion_dense_flash_attention_tracks_mindiesd_on_non_310p[False]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_supports_diffusion_dense_flash_attention_tracks_mindiesd_on_non_310p[True] --- Running test: test_supports_diffusion_dense_flash_attention_tracks_mindiesd_on_non_310p[True]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_prepare_diffusion_op_runtime_selects_only_requested_op[unknown-expected0] --- Running test: test_prepare_diffusion_op_runtime_selects_only_requested_op[unknown-expected0]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_prepare_diffusion_op_runtime_selects_only_requested_op[vidu_s3_pro_rope-expected1] --- Running test: test_prepare_diffusion_op_runtime_selects_only_requested_op[vidu_s3_pro_rope-expected1]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_prepare_diffusion_op_runtime_selects_only_requested_op[fused_moe-expected2] --- Running test: test_prepare_diffusion_op_runtime_selects_only_requested_op[fused_moe-expected2]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_apply_diffusion_model_patches_gates_vidu_s3[ViduS3Pipeline-1] --- Running test: test_apply_diffusion_model_patches_gates_vidu_s3[ViduS3Pipeline-1]
+PASSED
+tests/platforms/npu/test_diffusion_attn_backend_selector.py::test_apply_diffusion_model_patches_gates_vidu_s3[WanPipeline-0] --- Running test: test_apply_diffusion_model_patches_gates_vidu_s3[WanPipeline-0]
+PASSED
+
+=============================== warnings summary ===============================
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+
+../../..$SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49
+  $SITE_PACKAGES/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+    @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+
+tests/diffusion/models/vidu_s3/test_pipeline.py: 14 warnings
+  $SITE_PACKAGES/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+tests/diffusion/models/vidu_s3/test_pipeline.py::test_dac_dilated_cpu_conv_matches_reference
+  $SITE_PACKAGES/torch/backends/mkldnn/__init__.py:96: UserWarning: TF32 acceleration on top of oneDNN is available for Intel GPUs. The current Torch version does not have Intel GPU Support. (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:265.)
+    torch._C._set_onednn_allow_tf32(_allow_tf32)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+--- Running Summary
+====================== 384 passed, 18 warnings in 20.31s =======================

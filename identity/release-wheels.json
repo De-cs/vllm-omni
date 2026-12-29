@@ -1,0 +1,112 @@
+{
+  "3.4.1": {
+    "index": "https://pypi.org/pypi/mindiesd/3.4.1/json",
+    "download_url": "https://files.pythonhosted.org/packages/78/fa/0b36cdebfff3141467e038cd4272d1e65c0c1f1047e251340b69ddd509be/mindiesd-3.4.1-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "filename": "mindiesd-3.4.1-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "bytes": 97337708,
+    "upload_utc": "2026-12-29T05:53:18.833807Z",
+    "sha256": "0bbcee61c4e72d85fed00b945de764ffdd606bb415d3b60edbbcd474b10315d3",
+    "exact_symbol_bytes": {
+      "mindiesd/fused_ops.py": {
+        "v2": true,
+        "single": false,
+        "sha256": "cd33b814935b83d4923e3b7d8c177ee389ad2432a26ede701a64e2f770d2dff7"
+      },
+      "mindiesd/layers/_custom_ops.py": {
+        "v2": true,
+        "single": false,
+        "sha256": "9292dc906fe3c7abd86e717994bc33dd5a4b3a963e86fae5ddbb0c2c9762da86"
+      },
+      "mindiesd/plugin/torch210/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "5d824726794e1b843e38b9262228616314177f48fe3d4862d891c2eacab69947"
+      },
+      "mindiesd/plugin/torch211/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "ebbc326abb84ef941c1ce9f9a414d522aa7da154673cedfc10445f1bab264e80"
+      },
+      "mindiesd/plugin/torch212/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "245831b7b4b5d4ede80a89cbfa73cc1b79108fdaa720154d4fb575b8232c61e2"
+      },
+      "mindiesd/plugin/torch213/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "b051a14168f523e7e691ae0d4100c1bdfd755d25edc8857d72eae76c284b569e"
+      },
+      "mindiesd/plugin/torch27/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "52c0a992c89f68674b81adfa47f669a8706bafe3071aa23ef29baa8a095c7968"
+      },
+      "mindiesd/plugin/torch28/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "8ae3d8d7ff92bac10927f0964e98abd7b497d529432cc569bd5d65c452985533"
+      },
+      "mindiesd/plugin/torch29/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "c6f0b00118b03fadb29aae988752e59e1c04ed28ef20220f74133dcdbf8dfa26"
+      }
+    }
+  },
+  "3.4.0": {
+    "index": "https://pypi.org/pypi/mindiesd/3.4.0/json",
+    "download_url": "https://files.pythonhosted.org/packages/6f/e2/a944189f21aaa4e610b45596d5a4122df3f285bd61e22927367cc3ef8d12/mindiesd-3.4.0-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "filename": "mindiesd-3.4.0-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "bytes": 97351216,
+    "upload_utc": "2026-12-28T15:31:30.783495Z",
+    "sha256": "4ce485c67089c5b71324db56634d8da29daad512309da6cae016f26ed75bb580",
+    "exact_symbol_bytes": {
+      "mindiesd/fused_ops.py": {
+        "v2": true,
+        "single": false,
+        "sha256": "cd33b814935b83d4923e3b7d8c177ee389ad2432a26ede701a64e2f770d2dff7"
+      },
+      "mindiesd/layers/_custom_ops.py": {
+        "v2": true,
+        "single": false,
+        "sha256": "9292dc906fe3c7abd86e717994bc33dd5a4b3a963e86fae5ddbb0c2c9762da86"
+      },
+      "mindiesd/plugin/torch210/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "258ebb73bee8df00f38eb3371e7cdd59dcbedcd5eaa5cc6d58df7453fa675e51"
+      },
+      "mindiesd/plugin/torch211/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "0750372d3e0f05816277e1765c36b001edb4836954013a2cb1cc523f55d7628d"
+      },
+      "mindiesd/plugin/torch212/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "cd44995f596d7a60a2d5b311159d5bccdfbd1900f10d1a95cafd14e2a58352e3"
+      },
+      "mindiesd/plugin/torch213/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "4657d889a4f648fee7a867c4e8c8d12f3e4e7978ddc771160b5220f0f49935a7"
+      },
+      "mindiesd/plugin/torch27/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "a745910fe9ce96f26688a3634ed020bd1d38308f82e4542a1cd567b1a5e6bc52"
+      },
+      "mindiesd/plugin/torch28/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "3af8bb42df7518be6733c6528c12a0fe5254706d52ab8e512a357010ef9fdce7"
+      },
+      "mindiesd/plugin/torch29/libPTAExtensionOPS.so": {
+        "v2": true,
+        "single": false,
+        "sha256": "c6d30511b042850a2fa6c16d2927ed28c86a79e3f419d4d5e1dabd779863b9ec"
+      }
+    }
+  }
+}

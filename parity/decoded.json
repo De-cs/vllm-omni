@@ -1,0 +1,76 @@
+{
+  "revisions": [
+    "e9bff3bbe1213cc35a8365a66753c62be6206e45",
+    "bb7f55ade79d51c0b30b48295733223fe582f50a"
+  ],
+  "mp4": [
+    "3d4437930aefc4f6e2d4b9683f9fd111eea47db154ec957a1537a2b7f4883e89",
+    "3d4437930aefc4f6e2d4b9683f9fd111eea47db154ec957a1537a2b7f4883e89"
+  ],
+  "streams": {
+    "video": {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 768,
+      "height": 1376,
+      "r_frame_rate": "24/1",
+      "time_base": "1/12288",
+      "start_time": "0.000000",
+      "duration": "10.041667",
+      "nb_frames": "241"
+    },
+    "audio": {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 1,
+      "r_frame_rate": "0/0",
+      "time_base": "1/48000",
+      "start_time": "0.000000",
+      "duration": "10.041667",
+      "nb_frames": "472"
+    },
+    "timing": {
+      "video": {
+        "first_pts": 0,
+        "end_pts": 123392,
+        "packets": 241,
+        "pts_duration_sha256": "4e4555ec8bc8c540be95dc3970ce4ad91f0bfb2442983f58d8eff1a460c4b841",
+        "gaps": 0
+      },
+      "audio": {
+        "first_pts": -1024,
+        "end_pts": 482000,
+        "packets": 472,
+        "pts_duration_sha256": "5f29e6f7644f252f05489d4aedf77e8246dfe6cb826a4246ccd997d81f2343ed",
+        "gaps": 0
+      }
+    },
+    "av_duration_delta_s": 0.0
+  },
+  "rgb24": {
+    "sha256": [
+      "3f5a8e8a93eb0e17195afce75513ddfc7a765d44fe57e66e9d55bbd57a8eaacd",
+      "3f5a8e8a93eb0e17195afce75513ddfc7a765d44fe57e66e9d55bbd57a8eaacd"
+    ],
+    "elements": 764043264,
+    "different": 0,
+    "max_abs": 0,
+    "mae": 0.0,
+    "rmse": 0.0,
+    "frames": 241,
+    "changed_frames": 0,
+    "psnr_db": "infinite"
+  },
+  "pcm_s16le": {
+    "sha256": [
+      "88fb4062ef1c220b579d99536902dcf2e928384ba530bd7c7b387cbf1d6fc237",
+      "88fb4062ef1c220b579d99536902dcf2e928384ba530bd7c7b387cbf1d6fc237"
+    ],
+    "elements": 482304,
+    "different": 0,
+    "max_abs": 0,
+    "mae": 0.0,
+    "rmse": 0.0
+  }
+}

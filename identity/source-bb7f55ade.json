@@ -1,0 +1,10 @@
+{
+  "revision": "bb7f55ade79d51c0b30b48295733223fe582f50a",
+  "checked": 2913,
+  "missing_or_changed": [],
+  "extra_python": [],
+  "generated_metadata": [
+    "vllm_omni/_version.py"
+  ],
+  "package_version": "0.36.0rc2.dev85+gbb7f55ade.npu"
+}

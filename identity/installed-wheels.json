@@ -1,0 +1,12 @@
+{
+  "3.4.1": {
+    "file": "mindiesd-3.4.1-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "sha256": "0bbcee61c4e72d85fed00b945de764ffdd606bb415d3b60edbbcd474b10315d3",
+    "unpacked_sha256_matches": 9
+  },
+  "3.4.0": {
+    "file": "mindiesd-3.4.0-cp312-cp312-manylinux_2_35_aarch64.whl",
+    "sha256": "4ce485c67089c5b71324db56634d8da29daad512309da6cae016f26ed75bb580",
+    "unpacked_sha256_matches": 9
+  }
+}

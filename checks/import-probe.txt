@@ -1,0 +1,7 @@
+before
+revision 3673fdbc43d27aaeba21ab4170ac9ab1a94e4c11
+ImportError before fallback: missing SD dependency
+after
+revision bb7f55ade79d51c0b30b48295733223fe582f50a
+Setup returned. SDK absent from sys.modules: True
+Fused operation unavailable: True
