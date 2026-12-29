@@ -3,9 +3,10 @@ meta:
   title: "HunyuanImage-3.0-Instruct"
   slug: "hunyuanimage-3-0-instruct"
   provider: "Tencent"
-  description: "Generate images from text with the standalone diffusion stage of HunyuanImage-3.0-Instruct on four Ascend devices."
+  description: "Generate images from text with Tencent’s 80B mixture-of-experts model. This recipe runs the diffusion transformer directly on four Ascend devices."
+  performance_headline: "1024 × 1024 in 50 denoising steps · TP 4 with expert parallelism · BF16 or W8A8"
   date_added: 2026-01-26
-  date_updated: 2026-12-24
+  date_updated: 2026-12-29
   tasks: [omni]
   default_hardware: ascend_910b
   default_variant:
@@ -107,31 +108,27 @@ variants:
         install: *ascend_install
       ascend_950dt: *ascend_a5
   w8a8:
-    precision: int8
-    label: "W8A8 · INT8"
-    description: "Online INT8 for stage 0, including the MoE experts."
+    precision: w8a8
+    label: "W8A8"
+    description: "Quantize stage 0 weights and activations to 8 bits using the format for the selected Ascend hardware."
     vram_minimum_gb: 192
-    supported_hardware: [ascend_910b, ascend_910c]
-    extra_args:
-      - "--stage-overrides"
-      - '{"0":{"quantization_config":{"method":"int8","quantize_experts":true}}}'
+    supported_hardware: [ascend_910b, ascend_910c, ascend_950pr_8x, ascend_950dt]
     hardware_overrides:
       huawei: *ascend_common
-      ascend_910b: *ascend_a2
-      ascend_910c: *ascend_a3
-  w8a8_mxfp8:
-    precision: mxfp8
-    label: "W8A8 · MXFP8"
-    description: "Online MXFP8 for stage 0 on A5."
-    vram_minimum_gb: 192
-    supported_hardware: [ascend_950pr_8x, ascend_950dt]
-    extra_args:
-      - "--stage-overrides"
-      - '{"0":{"quantization_config":{"method":"mxfp8"}}}'
-    hardware_overrides:
-      huawei: *ascend_common
-      ascend_950pr_8x: *ascend_a5
-      ascend_950dt: *ascend_a5
+      ascend_910b:
+        <<: *ascend_a2
+        extra_args: &ascend_w8a8_910
+          - "--stage-overrides"
+          - '{"0":{"quantization_config":{"method":"int8","quantize_experts":true}}}'
+      ascend_910c:
+        <<: *ascend_a3
+        extra_args: *ascend_w8a8_910
+      ascend_950pr_8x: &ascend_w8a8_950
+        <<: *ascend_a5
+        extra_args:
+          - "--stage-overrides"
+          - '{"0":{"quantization_config":{"method":"mxfp8"}}}'
+      ascend_950dt: *ascend_w8a8_950
 
 compatible_strategies: []
 hardware_overrides: {}
@@ -140,7 +137,7 @@ strategy_overrides: {}
 hardware_notes:
   ascend_910b:
     title: "A2 910B · 4 NPUs"
-    body: "The DiT uses devices 0–3. INT8 W8A8 also quantizes the MoE experts."
+    body: "The DiT uses devices 0–3. W8A8 also quantizes the MoE experts."
     link: &ascend_guide { href: "#ascend-npu", label: "Prepare the DiT checkpoint and test one image" }
   ascend_910c:
     title: "A3 910C · 4 logical devices"
@@ -148,11 +145,11 @@ hardware_notes:
     link: *ascend_guide
   ascend_950pr_8x:
     title: "A5 950PR · 4 NPUs"
-    body: "Use four devices on the node. Select W8A8 for stage 0 MXFP8."
+    body: "Use devices 0–3 for BF16 or W8A8. Remove unused device mounts from Docker."
     link: *ascend_guide
   ascend_950dt:
     title: "A5 950DT · 4 NPUs"
-    body: "Use four devices on the node. Select W8A8 for stage 0 MXFP8."
+    body: "Use devices 0–3 for BF16 or W8A8. Remove unused device mounts from Docker."
     link: *ascend_guide
 
 troubleshooting:
@@ -163,8 +160,31 @@ troubleshooting:
       Check that the launch includes `--deploy-config hunyuan_image3_dit.yaml`.
       Verify that stage 0 is a diffusion stage and send the request to
       `/v1/chat/completions` on port 8091.
+  - title: "The image file is empty or cannot be opened"
+    body: |
+      Check `curl -fsS http://localhost:8091/health` first. To inspect the
+      response, run the request up to the first pipe and save the JSON.
+      Look for an API error or a missing `image_url.url` in the first
+      assistant message. Decode only the part after the data URL's comma.
 
 guide: |
+  ## Overview
+
+  HunyuanImage-3.0-Instruct can interpret text and images, generate pictures
+  and edit existing images. Its mixture of experts has 80 billion parameters,
+  of which 13 billion are active per token.
+
+  This page runs **text-to-image generation** in a single stage. The
+  diffusion transformer (DiT) denoises the image latents and the VAE
+  decodes them into pixels. Running the DiT directly lets you compare
+  precision and memory use without timing a separate autoregressive stage.
+
+  | Goal | Where to start |
+  | --- | --- |
+  | Generate one image on Ascend | Use the [four-device setup](#ascend-npu) and the cURL example above. |
+  | Edit or combine images | The separate [image editing example](https://github.com/vllm-project/vllm-omni/blob/main/examples/offline_inference/image_to_image/image_edit.py) accepts up to three reference images. |
+  | Answer a question about an image or text | Use the [autoregressive example](https://github.com/vllm-project/vllm-omni/blob/main/examples/offline_inference/x_to_text/x_to_text.py) for text output. |
+
   ## Prerequisites
 
   Use a Linux host with four logical Ascend devices, matching CANN and
@@ -173,11 +193,11 @@ guide: |
 
   ## Ascend NPU
 
-  This recipe runs the image generator alone. The
-  [DiT deployment file](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/deploy/hunyuan_image3_dit.yaml)
-  enables TP 4 and expert parallelism on the same four devices. It uses one
-  sequence, eager execution and no CFG or sequence sharding. On larger
-  nodes, keep only the four assigned device mounts in the Docker command.
+  The [DiT deployment file](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/deploy/hunyuan_image3_dit.yaml)
+  assigns stage 0 to logical devices 0–3. Tensor parallelism (TP 4) splits
+  the dense layers across those devices. Expert parallelism distributes
+  the routed experts across the same group. On larger nodes, keep only the
+  four assigned device mounts in the Docker command.
 
   ### Prepare the weights
 
@@ -192,19 +212,78 @@ guide: |
 
   ### Compare generation modes
 
-  Start with BF16. Both W8A8 modes load the same checkpoint and apply a
-  stage 0 override. A2 and A3 use INT8 with expert quantization enabled.
-  A5 uses MXFP8. Reserve enough memory to load the original weights before
-  comparing steady-state usage.
+  Start with BF16. The deployment processes one sequence at a time in
+  eager mode. Sequence parallelism and classifier-free guidance (CFG)
+  parallelism both stay at 1. W8A8 changes only the stage 0 quantization
+  settings, so allow enough memory to load the original checkpoint.
 
-  Run the cURL example with `jq` and `base64` installed. The assistant's
-  first content item contains a data URL. Decode it to
-  `hunyuan_image3_output.png` and check that the result is 1024×1024.
-  Keep the prompt, seed and 50 denoising steps fixed across modes.
+  | Hardware | Devices | Baseline | W8A8 option |
+  | --- | ---: | --- | --- |
+  | A2 910B and A3 910C | 4 | BF16 | INT8, including MoE experts |
+  | A5 950PR and 950DT | 4 | BF16 | MXFP8 |
+
+  ### Verify one image
+
+  1. Wait for `curl -fsS http://localhost:8091/health` to succeed.
+  2. Run the cURL example above. It extracts the first image data URL from
+     the assistant message and writes `hunyuan_image3_output.png`.
+  3. Run `file hunyuan_image3_output.png` and check for a 1024 × 1024 PNG.
+     Open it and look for the glass observatory on Mars at sunrise.
+
+  For a repeatable comparison, use the same prompt for every run. Keep the
+  seed at 42, guidance at 5.0 and the step count at 50. Warm up each mode
+  first. **Bench** reports the total HTTP time, including response transfer.
+
+  ## GPU reference results
+
+  The [upstream DiT benchmarks](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Tencent/HunyuanImage-3.0-Instruct.md#gpu)
+  cover two CUDA workloads. They provide context for the effects of
+  parallelism and precision. The Ascend configurations above have no
+  corresponding latency or peak memory measurements in that report.
+
+  ### Four H100 or H800 GPUs
+
+  The FP8 test used four 80 GB GPUs, batch size 1, 1024 × 1024 output
+  and 50 denoising steps. The reported values are approximate.
+
+  | Parallelism | Latency per image | Peak memory per GPU |
+  | --- | ---: | ---: |
+  | TP 4 | 13.7 s | **47 GB** |
+  | TP 2 + sequence parallelism 2 | 12.1 s | 66 GB |
+  | TP 2 + CFG parallelism 2 | **10.0 s** | 66 GB |
+
+  TP 4 splits the weights across all four GPUs and uses the least memory
+  per device. Running the two CFG branches in parallel gave the lowest
+  latency in this test.
+
+  ### Two B200 GPUs
+
+  The B200 test used TP 2 and **16 concurrent requests**. Each configuration
+  served 100 HTTP requests at 1024 × 1024 with 20 steps. Compare rows
+  within this table because the load and step count differ from the
+  four-GPU test.
+
+  | Precision | Mean latency | P90 | P99 | Peak VRAM |
+  | --- | ---: | ---: | ---: | ---: |
+  | BF16 | 70.729 s | 77.716 s | 77.758 s | 191,920 MiB |
+  | ModelOpt FP8 | 58.603 s | 64.435 s | 64.469 s | 115,816 MiB |
+  | Mixed FP8/NVFP4 | **54.739 s** | 60.244 s | 60.317 s | **83,560 MiB** |
+
+  The mixed checkpoint uses FP8 for dense projections and NVFP4 for
+  routed experts. The Ascend W8A8 options use a different quantization path.
+
+  ## A3 image editing check
+
+  The [A3 accuracy test](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Tencent/HunyuanImage-3.0-Instruct.md#ci-performance-and-accuracy-matrix)
+  uses a separate **distilled BF16 checkpoint** and two input images.
+  It generates a 1280 × 720 edit with TP 4, eight steps, guidance 2.5 and
+  seed 42. The test requires **SSIM ≥ 0.92** and **PSNR ≥ 28.0 dB** against
+  the A3 reference image. These thresholds apply only to that editing test.
 
   ## References
 
   - [HunyuanImage serving guide](https://github.com/vllm-project/vllm-omni/blob/main/recipes/Tencent/HunyuanImage-3.0-Instruct.md)
+  - [HunyuanImage architecture and deployment options](https://github.com/vllm-project/vllm-omni/blob/main/docs/design/architecture_overview.md#hunyuanimage-30-shared-multimodal-model-split-deployment-choices)
   - [HunyuanImage releases](https://github.com/Tencent-Hunyuan/HunyuanImage-3.0)
   - [HunyuanImage-3.0-Instruct model card](https://huggingface.co/tencent/HunyuanImage-3.0-Instruct)
   - [Ascend installation instructions](https://github.com/vllm-project/vllm-omni/blob/main/docs/getting_started/installation/npu.md)

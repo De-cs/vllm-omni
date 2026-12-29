@@ -4,7 +4,7 @@ meta:
   provider: "Qwen"
   description: "Unified text-to-image and image-conditioned generation. A 7.1B single-stream DiT with block-causal attention and an exact cross-step prefix KV cache, paired with a Qwen3-VL-8B text encoder and a 16x RGBA autoencoder."
   date_added: 2026-09-19
-  date_updated: 2026-12-24
+  date_updated: 2026-12-29
   tasks:
     - omni
   performance_headline: "One 7.1B DiT serves both text-to-image and editing; the prefix KV cache turns the text and reference-image portion of the sequence into a one-time cost instead of a per-step one"
@@ -14,14 +14,16 @@ meta:
   # which claims more than leaving it out appears to. gb300 is the one profile
   # with an end-to-end run behind it.
   default_variant:
-    ascend_910b3: default
+    ascend_910b: default
     ascend_910c: default
     ascend_950pr: default
+    ascend_950dt: default
   hardware:
     gb300: verified
-    ascend_910b3: supported
+    ascend_910b: supported
     ascend_910c: supported
     ascend_950pr: supported
+    ascend_950dt: supported
   default_hardware: gb300
 
 model:
@@ -124,7 +126,7 @@ variants:
           - "FLASH_ATTN"
         extra_env:
           ASCEND_RT_VISIBLE_DEVICES: "0"
-      ascend_910b3: &ascend_a2
+      ascend_910b: &ascend_a2
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
         docker_shm_size: "64g"
         install: &ascend_install
@@ -136,7 +138,7 @@ variants:
               VLLM_OMNI_TARGET_DEVICE=npu pip install -e . --no-build-isolation --extra-index-url https://ascend.devcloud.huaweicloud.com/cann/pypi/simple
           docker:
             vllm_version: "0.34.0"
-            note: "Use one device with at least 64 GB of HBM. On an A3 node keep only the allocated device mount and match the visible ID."
+            note: "Use one device with at least 64 GB of HBM. On multi-device nodes, mount only the allocated NPU and match its ID in ASCEND_RT_VISIBLE_DEVICES."
       ascend_910c: &ascend_a3
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a3"
         docker_shm_size: "64g"
@@ -145,6 +147,7 @@ variants:
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
         docker_shm_size: "64g"
         install: *ascend_install
+      ascend_950dt: *ascend_a5
   fp8:
     supported_hardware: [arch:sm90, arch:sm100, arch:sm103, arch:gfx942, arch:gfx950]
     precision: fp8
@@ -158,32 +161,33 @@ variants:
     label: "W8A8 · INT8"
     description: "Online INT8 on the DiT. The text encoder and VAE keep their original precision."
     vram_minimum_gb: 40
-    supported_hardware: [ascend_910b3, ascend_910c]
+    supported_hardware: [ascend_910b, ascend_910c]
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"int8"},"text_encoder":null,"vae":null}'
     hardware_overrides:
       huawei: *ascend_common
-      ascend_910b3: *ascend_a2
+      ascend_910b: *ascend_a2
       ascend_910c: *ascend_a3
   w8a8_mxfp8:
     precision: mxfp8
     label: "W8A8 · MXFP8"
     description: "Online MXFP8 on the DiT with BF16 attention."
     vram_minimum_gb: 40
-    supported_hardware: [ascend_950pr]
+    supported_hardware: [ascend_950pr, ascend_950dt]
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"mxfp8"},"text_encoder":null,"vae":null}'
     hardware_overrides:
       huawei: *ascend_common
       ascend_950pr: *ascend_a5
+      ascend_950dt: *ascend_a5
   w8a8f8:
     precision: mxfp8
     label: "W8A8F8"
     description: "MXFP8 on the DiT and Q/K/V attention tensors. Step 0 keeps the original attention precision."
     vram_minimum_gb: 40
-    supported_hardware: [ascend_950pr]
+    supported_hardware: [ascend_950pr, ascend_950dt]
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"mxfp8"},"text_encoder":null,"vae":null}'
@@ -194,6 +198,7 @@ variants:
     hardware_overrides:
       huawei: *ascend_common
       ascend_950pr: *ascend_a5
+      ascend_950dt: *ascend_a5
 
 compatible_strategies:
   - single_node_tp
@@ -203,9 +208,9 @@ hardware_overrides: {}
 strategy_overrides: {}
 
 hardware_notes:
-  ascend_910b3:
-    title: "A2 910B3 · 1 NPU"
-    body: "Use one 64 GB device. BF16 and INT8 W8A8 share the same generation and edit requests."
+  ascend_910b:
+    title: "A2 910B · 1 NPU"
+    body: "Use one 64 GB device. Remove unused NPU mounts from the Docker command. BF16 and INT8 W8A8 share the same generation and edit requests."
     link: &ascend_guide { href: "#ascend-npu", label: "Set up image generation and editing" }
   ascend_910c:
     title: "A3 910C · 1 NPU"
@@ -214,6 +219,10 @@ hardware_notes:
   ascend_950pr:
     title: "A5 950PR · 1 NPU"
     body: "W8A8 uses MXFP8 for the DiT. W8A8F8 also quantizes Q/K/V after step 0. Select BF16 to change device families."
+    link: *ascend_guide
+  ascend_950dt:
+    title: "A5 950DT · 1 NPU"
+    body: "Use one device on the 950DT node. For Docker, keep only the assigned device mount and match its ID in ASCEND_RT_VISIBLE_DEVICES."
     link: *ascend_guide
 
 guide: |

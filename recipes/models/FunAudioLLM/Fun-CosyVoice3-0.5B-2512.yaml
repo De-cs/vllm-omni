@@ -3,17 +3,18 @@ meta:
   title: "Fun-CosyVoice3-0.5B-2512"
   slug: "fun-cosyvoice3-0-5b-2512"
   provider: "FunAudioLLM"
-  description: "Synthesize speech from text and a reference clip with CosyVoice3. Stream PCM chunks or return a complete WAV file from one Ascend device."
+  description: "Clone a voice from a recording and its transcript on one Ascend NPU. Stream 24 kHz mono speech as PCM or save the full utterance as a WAV file."
+  performance_headline: "950PR reference run · 380.5 ms mean time to first audio at concurrency 8 with stage 1 graph replay (vLLM 0.30.0)"
   date_added: 2025-12-15
-  date_updated: 2026-12-24
+  date_updated: 2026-12-29
   tasks: [omni]
   default_hardware: ascend_950pr
   default_variant:
-    ascend_910b3: default
+    ascend_910b: default
     ascend_910c: default
     ascend_950pr: default
   hardware:
-    ascend_910b3: supported
+    ascend_910b: supported
     ascend_910c: supported
     ascend_950pr: supported
 
@@ -126,7 +127,7 @@ variants:
     # acoustic model, vocoder, caches and concurrent requests.
     vram_minimum_gb: 2
     description: "The talker passes speech tokens to the acoustic stage on the same device."
-    supported_hardware: [ascend_910b3, ascend_910c, ascend_950pr]
+    supported_hardware: [ascend_910b, ascend_910c, ascend_950pr]
     hardware_overrides:
       huawei: &ascend_common
         docker_serve_command: "vllm serve"
@@ -140,7 +141,7 @@ variants:
           - "cosyvoice3.yaml"
         extra_env:
           ASCEND_RT_VISIBLE_DEVICES: "0"
-      ascend_910b3: &ascend_a2
+      ascend_910b: &ascend_a2
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
         docker_shm_size: "64g"
         install: &ascend_install
@@ -167,9 +168,9 @@ hardware_overrides: {}
 strategy_overrides: {}
 
 hardware_notes:
-  ascend_910b3:
-    title: "A2 910B3 · 1 NPU"
-    body: "Both stages use device 0. Try the WAV request first to check the reference audio and tokenizer."
+  ascend_910b:
+    title: "A2 910B · 1 NPU"
+    body: "Both stages use device 0. Remove unused NPU mounts from the Docker command. Try the WAV request first to check the reference audio and tokenizer."
     link: &ascend_guide { href: "#ascend-npu", label: "Prepare the model and reference clip" }
   ascend_910c:
     title: "A3 910C · 1 logical device"
@@ -177,19 +178,41 @@ hardware_notes:
     link: *ascend_guide
   ascend_950pr:
     title: "A5 950PR · 1 NPU"
-    body: "Use the two-stage deployment with async chunking. Switch between PCM and WAV without restarting."
-    link: *ascend_guide
+    body: "Both stages share device 0. The default decoder runs eagerly. The published latency measurements used graph replay."
+    link: { href: "#ascend-950pr-results", label: "See the 950PR workload and results" }
 
 troubleshooting:
   - title: "The checkpoint or tokenizer is missing"
     when:
-      hardware: [ascend_910b3, ascend_910c, ascend_950pr]
+      hardware: [ascend_910b, ascend_910c, ascend_950pr]
     body: |
       Check that the model directory contains `config.json` and
       `CosyVoice-BlankEN/`. A Docker bind mount must point to the same
       populated directory that appears in the launch command.
+  - title: "The PCM file sounds distorted or plays at the wrong speed"
+    body: |
+      Raw PCM carries no sample rate or channel information. Set the player
+      to 24 kHz, mono, signed 16-bit little-endian audio. With FFmpeg installed,
+      run `ffplay -f s16le -sample_rate 24000 output.pcm`. Select WAV
+      for a file that carries its own playback settings.
 
 guide: |
+  ## Overview
+
+  CosyVoice3 uses a short recording to speak a new sentence in the same
+  voice. This checkpoint supports zero-shot voice cloning and has no preset
+  voices. The example pairs a Chinese recording with an English sentence.
+
+  | Request field | What to supply | Example |
+  | --- | --- | --- |
+  | `ref_audio` | A recording you have permission to use | `zero_shot_prompt.wav` as a base64 data URL |
+  | `ref_text` | The words spoken in that recording | 希望你以后能够做的比我还好呦。 |
+  | `input` | The new words to synthesize | The last train leaves the station at nine. |
+
+  Try **WAV** first to listen to the whole sentence. Choose **Streaming PCM**
+  to start playback while the server is still generating speech. Both use
+  the same `/v1/audio/speech` endpoint and the same running server.
+
   ## Prerequisites
 
   Use Linux with a matching Ascend driver, CANN and torch_npu build.
@@ -200,9 +223,10 @@ guide: |
   ## Ascend NPU
 
   The [CosyVoice3 deployment](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/deploy/cosyvoice3.yaml)
-  runs the talker and the speech decoder on device 0. Async chunking lets the
-  decoder start before the talker finishes. Select the output format in the
-  request. The weights and deployment stay the same.
+  runs both stages on device 0. In stage 0 the 0.5B talker generates speech
+  tokens and sends them in chunks through shared memory. In stage 1 the flow
+  model and HiFT vocoder turn each chunk into audio. This lets the decoder
+  start before the talker finishes the sentence.
 
   ### Prepare the checkpoint
 
@@ -218,7 +242,7 @@ guide: |
   fi
   ```
 
-  ### Check the client
+  ### Verify the audio
 
   Run the cURL example from the root of the vLLM-Omni checkout on Linux.
   It reads [the sample WAV](https://github.com/vllm-project/vllm-omni/blob/main/tests/assets/cosyvoice3/zero_shot_prompt.wav)
@@ -230,13 +254,64 @@ guide: |
   | Streaming PCM | `stream: true`, `stream_format: audio` | `output.pcm` starts receiving raw bytes before completion. |
   | WAV | `response_format: wav` | `output.wav` contains the complete sentence and a WAV header. |
 
-  Use `file output.wav` to inspect the container. Raw PCM has no WAV header.
-  The timing example reports HTTP time to first byte and total request
-  duration. Playback buffering adds latency beyond these measurements.
+  After running both requests, check the WAV header and the length of the
+  raw PCM stream. Each second of mono audio has 24,000 two-byte samples.
+  Separate generations can produce slightly different durations.
+
+  ```bash
+  python3 - <<'PY'
+  import wave
+  from pathlib import Path
+
+  with wave.open("output.wav", "rb") as audio:
+      assert (audio.getframerate(), audio.getnchannels(), audio.getsampwidth()) == (24000, 1, 2)
+      assert audio.getnframes() > 0
+      print(f"WAV duration: {audio.getnframes() / 24000:.2f} s")
+
+  size = Path("output.pcm").stat().st_size
+  assert size > 0 and size % 2 == 0
+  print(f"PCM duration: {size / 48000:.2f} s")
+  PY
+  ```
+
+  ## Ascend 950PR results
+
+  The [single-device 950PR test](https://github.com/vllm-project/vllm-omni/blob/main/recipes/FunAudioLLM/CosyVoice3-Ascend950PR.md#ascend-950pr-qualification)
+  used **stage 1 graph replay**. The deployment above uses **eager execution**
+  for stage 1. The test used CANN 9.2.0, vLLM 0.30.0 and a vLLM-Ascend
+  0.30.0rc2 development build (`8161a641b`). The exact vLLM-Omni and model
+  revisions were unrecorded.
+
+  The client sent a 4.901 s reference clip, a 13-token transcript and
+  17 tokens of new text. After two warm-up requests, all eight streaming
+  requests completed at concurrency 8.
+
+  | Streaming metric | Result |
+  | --- | ---: |
+  | Mean time to first audio | **380.5 ms** |
+  | Median time to first audio | 379.8 ms |
+  | 99th percentile time to first audio | 387.0 ms |
+  | Mean end-to-end latency | 1.920 s |
+  | Mean real-time factor | 0.243 |
+
+  Measure first audio when the client receives the first nonempty PCM
+  chunk. The **Bench** command times the first HTTP byte, which can arrive
+  earlier. For each request, divide total latency by the generated audio
+  duration to get the real-time factor.
+
+  ### Speech quality
+
+  A separate [Seed-TTS-Eval](https://github.com/BytedanceSpeech/seed-tts-eval)
+  run on the Chinese split reported **1.167% word error rate** across
+  **2,020 utterances**, with zero empty transcripts. This measures how well
+  speech recognition recovered the words. Listen to the reference and
+  synthesized clips side by side to judge speaker similarity.
 
   ## References
 
   - [CosyVoice3 on Ascend 950PR](https://github.com/vllm-project/vllm-omni/blob/main/recipes/FunAudioLLM/CosyVoice3-Ascend950PR.md)
+  - [CosyVoice3 speech API](https://github.com/vllm-project/vllm-omni/blob/main/docs/serving/speech_api.md#cosyvoice3)
+  - [Python client for WAV and streaming PCM](https://github.com/vllm-project/vllm-omni/blob/main/examples/online_serving/text_to_speech/cosyvoice3/speech_client.py)
   - [Fun-CosyVoice3 release announcement](https://developer.aliyun.com/article/1693370)
   - [Fun-CosyVoice3 model card](https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512)
   - [Ascend installation instructions](https://github.com/vllm-project/vllm-omni/blob/main/docs/getting_started/installation/npu.md)

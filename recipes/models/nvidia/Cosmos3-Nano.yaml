@@ -4,7 +4,7 @@ meta:
   provider: "NVIDIA"
   description: "Compact 16B omnimodal world model (Mixture-of-Transformers) for multimodal understanding, world simulation, future prediction, action reasoning, and Physical AI"
   date_added: 2026-06-02
-  date_updated: 2026-12-24
+  date_updated: 2026-12-29
   tasks:
     - omni
   performance_headline: "16B omnimodal world model — single-GPU H200 video/audio generation"
@@ -13,15 +13,17 @@ meta:
     - nvidia/Cosmos3-Super-Text2Image
     - nvidia/Cosmos3-Super-Image2Video
   default_variant:
-    ascend_910b3: default
+    ascend_910b: default
     ascend_910c: default
     ascend_950pr: default
+    ascend_950dt: default
   hardware:
     h200: verified
     h100: verified
-    ascend_910b3: supported
+    ascend_910b: supported
     ascend_910c: supported
     ascend_950pr: supported
+    ascend_950dt: supported
 
 model:
   model_id: "nvidia/Cosmos3-Nano"
@@ -53,7 +55,7 @@ omni:
     - id: t2v
       endpoint: "/v1/videos/sync"
       hardware_overrides:
-        ascend_910b3: &ascend_t2v
+        ascend_910b: &ascend_t2v
           curl: |
             curl -fsS -X POST http://localhost:8000/v1/videos/sync \
               -H "Accept: video/mp4" \
@@ -67,6 +69,7 @@ omni:
               -o cosmos3_nano_t2v.mp4
         ascend_910c: *ascend_t2v
         ascend_950pr: *ascend_t2v
+        ascend_950dt: *ascend_t2v
       description: "Text → video (audio muxed into the MP4)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -85,7 +88,7 @@ omni:
     - id: i2v
       endpoint: "/v1/videos/sync"
       hardware_overrides:
-        ascend_910b3: &ascend_i2v
+        ascend_910b: &ascend_i2v
           curl: |
             curl -fsS -X POST http://localhost:8000/v1/videos/sync \
               -H "Accept: video/mp4" \
@@ -98,6 +101,7 @@ omni:
               -o cosmos3_nano_i2v.mp4
         ascend_910c: *ascend_i2v
         ascend_950pr: *ascend_i2v
+        ascend_950dt: *ascend_i2v
       description: "Image → video (temporally coherent, audio muxed in)"
       curl: |
         curl -X POST http://localhost:8000/v1/videos/sync \
@@ -149,7 +153,7 @@ variants:
           HF_TOKEN: "$HF_TOKEN"
           ASCEND_RT_VISIBLE_DEVICES: "0"
           VLLM_WORKER_MULTIPROC_METHOD: "spawn"
-      ascend_910b3: &ascend_a2
+      ascend_910b: &ascend_a2
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1"
         docker_shm_size: "64g"
         install: &ascend_install
@@ -170,31 +174,33 @@ variants:
         docker_image: "quay.io/ascend/vllm-omni:v0.35.0rc1-a5"
         docker_shm_size: "64g"
         install: *ascend_install
+      ascend_950dt: *ascend_a5
   w8a8:
     precision: int8
     label: "W8A8 · INT8"
-    description: "Dynamic INT8 activations and weights in the DiT. The other components keep their checkpoint precision."
+    description: "Online INT8 quantization with dynamic activations for the Cosmos3 transformer."
     vram_minimum_gb: 39
-    supported_hardware: [ascend_910b3, ascend_910c]
+    supported_hardware: [ascend_910b, ascend_910c]
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"int8","activation_scheme":"dynamic"}}'
     hardware_overrides:
       huawei: *ascend_common
-      ascend_910b3: *ascend_a2
+      ascend_910b: *ascend_a2
       ascend_910c: *ascend_a3
   w8a8_mxfp8:
     precision: mxfp8
     label: "W8A8 · MXFP8"
-    description: "Online MXFP8 scoped to the DiT. The checkpoint and attention backend stay the same."
+    description: "Online MXFP8 quantization for the Cosmos3 transformer. The checkpoint and attention backend stay the same."
     vram_minimum_gb: 39
-    supported_hardware: [ascend_950pr]
+    supported_hardware: [ascend_950pr, ascend_950dt]
     extra_args:
       - "--diffusion-quantization-config"
       - '{"transformer":{"method":"mxfp8"}}'
     hardware_overrides:
       huawei: *ascend_common
       ascend_950pr: *ascend_a5
+      ascend_950dt: *ascend_a5
 
 compatible_strategies: []
 
@@ -203,9 +209,9 @@ hardware_overrides: {}
 strategy_overrides: {}
 
 hardware_notes:
-  ascend_910b3:
-    title: "A2 910B3 · 1 NPU"
-    body: "Start with BF16 on a 64 GB device. W8A8 uses dynamic INT8 on the DiT. Check guardrail access before starting."
+  ascend_910b:
+    title: "A2 910B · 1 NPU"
+    body: "Start with BF16 on one 64 GB device. Remove unused NPU mounts from the Docker command. W8A8 uses dynamic INT8. Check guardrail access before starting."
     link: &ascend_guide { href: "#ascend-npu", label: "Check guardrails and try T2I or V2V" }
   ascend_910c:
     title: "A3 910C · 1 logical device"
@@ -213,7 +219,11 @@ hardware_notes:
     link: *ascend_guide
   ascend_950pr:
     title: "A5 950PR · 1 NPU"
-    body: "Use BF16 or MXFP8 on the DiT. Tensor, CFG, Ulysses and ring degrees stay at one."
+    body: "Use BF16 or MXFP8. Tensor, CFG, Ulysses and ring degrees stay at one."
+    link: *ascend_guide
+  ascend_950dt:
+    title: "A5 950DT · 1 NPU"
+    body: "Use BF16 or MXFP8. Keep device 0 visible and remove unused device mounts from Docker."
     link: *ascend_guide
 
 guide: |
@@ -316,7 +326,8 @@ guide: |
 
   The same Cosmos3-Nano service handles text-to-image, text-to-video,
   image-to-video and video continuation. Use one device with eager execution
-  and FlashAttention. W8A8 uses dynamic INT8 on 910 and MXFP8 on 950.
+  and FlashAttention. W8A8 applies to both the reasoning and generation
+  paths of the transformer. It uses dynamic INT8 on 910 and MXFP8 on 950.
   Check both output quality and available HBM against BF16.
 
   ### Before launch
